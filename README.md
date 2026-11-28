@@ -100,7 +100,6 @@ There may be other secrets. Every fighter's moves are also listed on the MOVES s
 
 | Fighter | Projectile | Second special | Fatality |
 | --- | --- | --- | --- |
-| Balls So Well | Fireball | Alley-Oop Elbow | Posterized |
 | Becky Becky Hack Hack | Shimmer | Blanket Snare | Lights Out |
 | Chucky Redbird | Feather Darts | Dive Peck | Bird Strike |
 | Coke Wolf | Howl | Nose Candy | Full Moon |
@@ -112,6 +111,7 @@ There may be other secrets. Every fighter's moves are also listed on the MOVES s
 | Late Night Host | Cue Card | Desk Slide | Top Ten List |
 | Mad Turkey | Leftovers | Turkey Trot | Carved |
 | Millie Muskrat | Tail Wave | Burrow | Bone Yard |
+| Mr. Basketball | Fireball | Alley-Oop Elbow | Posterized |
 | Petey Possum | Fifty Teeth | Play Dead | Playing Possum |
 | Pres. Never Learns | Diploma Toss | Tuition Hike | Honorary Degree |
 | Purple Hippo | Poop Shot | Hippo Ram | Pothole Filler |
