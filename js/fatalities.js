@@ -4,6 +4,23 @@ FATAL.add(K => {
   const { R, P, PI, rnd, lerp, pick, ease, walkTo, J, prop, headGib, skullGib } = K;
   const S = {};
 
+  // a slow, dramatic camera push in on a fatality's big moment (Kombat Engine 1.11 api.zoom).
+  // t: [start, fully in, start back out, fully out] in script seconds; z: how far in; at(): the world point to frame
+  function pushIn(s, api, t, z, at) {
+    if (!api.zoom) return;
+    const [t0, t1, t2, t3] = t, up = s.update;
+    let on = false;
+    s.update = dt => {
+      up(dt);
+      const T = s.t;
+      if (T < t0) return;
+      if (T >= t3) { if (on) { api.zoom(1); on = false; } return; }
+      const u = T < t1 ? ease((T - t0) / (t1 - t0)) : T < t2 ? 1 : 1 - ease((T - t2) / (t3 - t2));
+      const [x, y] = at();
+      api.zoom(1.0001 + (z - 1) * u, lerp(api.AW / 2, x, u), lerp(api.FLOOR - 120, y, u)); on = true;
+    };
+  }
+
   // ---------- PURPLE HIPPO: Pothole Filler ----------
   S.hippo = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR;
@@ -170,16 +187,23 @@ FATAL.add(K => {
   // ---------- LATE NIGHT HOST: Top Ten List ----------
   S.host = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR;
+    pushIn(s, api, [3.5, 4.4, 5.2, 6.1], 1.4, () => { const h = J(A, 'handF'); return [h[0], h[1] + 18 * V.d.k]; });   // the spine held out front
     const items = ['SPLEEN', 'APPENDIX', 'KIDNEY', 'OTHER KIDNEY', 'LIVER', 'STOMACH', 'LUNGS', 'GUTS', 'HEART', 'SPINE'];
     const kinds = ['spleen', 'appendix', 'kidney', 'kidney', 'liver', 'stomach', 'lung', 'guts', 'heart'];
     let shown = 0, spine = false;
     const thrust = P({ hy: 4, lean: 0.4, aF: [1.5, 0.05], aB: [0.6, 1.9], fF: [17, 0], fB: [-13, 0] });
     const pull = P({ hy: 3, lean: -0.15, aF: [2.6, 0.5], aB: [0.6, 1.9], fF: [13, 0], fB: [-13, 0] });
+    // the list stays pinned to the screen while the camera pushes in on the spine: its screen transform is
+    // taken while the camera is still wide (before 3.5 s) and reused once it zooms
+    let screen = null;
     prop({ layer: 'front', draw(g) {
-      const x = api.cam + 8, y = 34, w = 120;
+      if (!screen || s.t < 3.5) screen = g.getTransform().translate(api.cam, 0);
+      g.save(); g.setTransform(screen);
+      const x = 8, y = 34, w = 120;
       g.fillStyle = 'rgba(10,14,40,0.88)'; g.fillRect(x, y, w, 26 + 10 * 13); g.strokeStyle = '#c8a030'; g.lineWidth = 1.5; g.strokeRect(x + 0.5, y + 0.5, w - 1, 25 + 10 * 13);
       TXT.draw(g, 'TOP TEN LIST', x + w / 2, y + 4, { size: 13, align: 'center', fill: 'gold' });
       for (let i = 0; i < shown; i++) TXT.draw(g, (10 - i) + '. ' + items[i], x + 8, y + 24 + i * 13, { size: 10, fill: i === 9 ? 'blood' : 'white', italic: false });
+      g.restore();
     } });
     for (let i = 0; i < 9; i++) {
       const t0 = 0.7 + i * 0.3;
@@ -202,7 +226,7 @@ FATAL.add(K => {
     prop({ layer: 'front', draw(g) { if (!spine) return; const h = J(A, 'handF'); g.save(); g.translate(h[0] + A.face * 3, h[1] + 2); FX.drawSpine(g, 46 * V.d.k, V.d.k, V.def.skull); g.restore(); } });
     s.at(5.2, () => { spine = false; const h = J(A, 'handF'); FX.gib('spine', h[0], h[1], -A.face * 160, -120, { vr: 8, s: 1, draw: g => FX.drawSpine(g, 46 * V.d.k, V.d.k, V.def.skull) }); api.sfx('thud'); A.scriptPose = P({ hy: 4, lean: 0.3, aF: [0.6, 0.2], aB: [0.6, 1.9], fF: [14, 0], fB: [-13, 0] }); });
     s.at(3.55, () => api.bubble('AND THE NUMBER ONE...', A.x - A.face * 10, F - 168, { size: 11, life: 1.6, fill: 'gold' }));
-    s.at(6.0, () => { s.done = true; });
+    s.at(6.6, () => { s.done = true; });
     s.tick = (t, dt) => {
       if (t < 0.7) { V.scriptPose = PS.dizzy(V.t); walkTo(A, V.x - A.face * 30 * k, dt, api, 110); return; }
       if (V.ro.dx) V.ro.dx *= 0.8;
@@ -269,6 +293,7 @@ FATAL.add(K => {
   // a blur of pecks strips the victim to a bloody meat skeleton, it topples, and she hisses over it
   S.gertie = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR;
+    pushIn(s, api, [0.7, 1.9, 3.0, 3.9], 1.5, () => [V.x, J(V, 'chest')[1]]);   // the blur of pecks, then the dripping meat skeleton
     const TARGETS = ['head', 'chest', 'belly', 'neck', 'kneeF', 'chest', 'elbowF', 'head', 'belly', 'footF'];
     const COCK = P({ hy: 2, lean: 0.25, head: -0.2, aF: [2.3, 0.3], aB: [2.1, 0.3], fF: [14, 0], fB: [-14, 0] });
     const STRIKE = P({ hy: 6, lean: 1.0, head: 1.1, aF: [2.6, 0.3], aB: [2.4, 0.3], fF: [16, 0], fB: [-14, 0] });
@@ -566,6 +591,7 @@ FATAL.add(K => {
   // ---------- MAD TURKEY: Carved ----------
   S.turkey = (s, A, V, api) => {
     const PS = api.PS, F = api.FLOOR, k = A.d.k;
+    pushIn(s, api, [2.8, 3.7, 4.8, 5.6], 1.6, () => [(px * 2 + A.x) / 3, py - 40]);   // the head lands on the platter, then the apple
     let tools = false, sliceA = 0;
     const px = Math.max(api.cam + 40, Math.min(api.cam + api.W - 40, A.x - A.face * 70)), py = F - 2;
     const plat = prop({ layer: 'front', fly: [], items: [], head: null, apple: false, draw(g, p) {
@@ -657,6 +683,7 @@ FATAL.add(K => {
   // then pops up and eats a femur like a corncob, typewriter style
   S.millie = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
+    pushIn(s, api, [4.9, 6.0, 7.2, 8.0], 1.7, () => J(A, 'head'));   // eating the femur, typewriter style
     let hx = 0, hole = 0, mound = -1, sink = 0, pile = 0, femur = false, chew = 0, rowX = 0, risen = 0;
     const brown = '#3a2414', dark = '#120804';
     prop({ layer: 'back', draw(g) {
@@ -866,6 +893,7 @@ FATAL.add(K => {
   // ---------- TIM BUNYON: Timber ----------
   S.bunyon = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
+    pushIn(s, api, [3.2, 4.1, 5.2, 6.2], 1.5, () => [midX || V.x, F - 70]);   // the woodpile (he's too tall to keep in a close shot)
     // both hands on the handle: arm angles are given in the world, the lean is taken back out
     const arms = (lean, a1, a2) => ({ aF: [a1 - lean, a2 - a1], aB: [a1 - lean - 0.08, a2 - a1 + 0.1] });
     const CH0 = P(Object.assign({ hy: 8, lean: 0.15, head: 0.1, fF: [16, 0], fB: [-16, 0] }, arms(0.15, 2.7, 3.5)));   // wound up over the back shoulder
@@ -937,6 +965,7 @@ FATAL.add(K => {
   // ---------- BECKY BECKY HACK HACK: Lights Out ----------
   S.becky = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
+    pushIn(s, api, [1.9, 2.9, 3.7, 4.6], 1.5, () => [(A.x + V.x) / 2, F - 92]);   // the falling head meets her foot
     const KNEEL = P({ hyL: 0.5, lean: 0.05, head: -0.25, aF: [0.4, 0.4], aB: [0.3, 0.5], fF: [15, 0], fB: [-12, 0] });
     const GRAB = P({ hy: 4, lean: 0.35, head: 0.2, aF: [1.25, 0.5], aB: [1.15, 0.6], fF: [14, 0], fB: [-14, 0] });
     let twist = 0, holding = false, gib = null;
@@ -1121,6 +1150,7 @@ FATAL.add(K => {
   // cologne, arms out wide, "bring it in", then a bear hug that will not end until the ribs do
   S.councilman = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face, SKIN = A.def.col.hand, SUIT = A.def.col.armU;
+    pushIn(s, api, [1.8, 2.9, 4.6, 5.5], 1.4, () => { const a = J(A, 'head'), b = J(V, 'head'); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 16]; });   // the hug that won't end
     const OPEN = P({ hy: 2, lean: -0.15, head: -0.1, aF: [1.9, 0.15], aB: [1.95, 0.1], fF: [12, 0], fB: [-12, 0] });
     // the awkward side-hug-gone-wrong: chests together, butt out, chin on the shoulder, arm around the back
     const WRAP = P({ hy: 4, lean: 0.55, head: 0.6, aF: [0.75, 0.55], aB: [0.85, 0.45], fF: [10, 0], fB: [-20, 0] });
@@ -1190,6 +1220,7 @@ FATAL.add(K => {
   // he caves the skull in with the ceremonial mace, caps the stump and moves the tassel
   S.prez = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
+    pushIn(s, api, [3.5, 4.4, 5.8, 6.6], 1.3, () => [(A.x + J(V, 'neck')[0]) / 2, F - 70]);   // capping the stump and moving the tassel
     const UP = P({ hy: 2, lean: -0.3, head: -0.3, aF: [3.0, 0.2], aB: [3.1, 0.1], fF: [14, 0], fB: [-12, 0] });
     const DOWN = P({ hy: 6, lean: 0.65, head: 0.4, aF: [1.35, 0.1], aB: [1.4, 0.05], fF: [18, 0], fB: [-14, 0] });
     let blows = 0, capped = false, tasselL = false, capT = 0;
