@@ -962,7 +962,7 @@ FATAL.add(K => {
     const hurtLen = () => api.hurtH(V);
   };
 
-  // ---------- BECKY BECKY HACK HACK: Lights Out ----------
+  // ---------- BEC/KY HA/CK: Lights Out ----------
   S.becky = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
     pushIn(s, api, [1.9, 2.9, 3.7, 4.6], 1.5, () => [(A.x + V.x) / 2, F - 92]);   // the falling head meets her foot

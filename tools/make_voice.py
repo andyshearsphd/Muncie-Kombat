@@ -21,7 +21,7 @@ SHOUT = {'fight': (100, 12), 'fatality': (88, 8), 'finish him': (98, 10), 'finis
 # how a line should sound, when the written form trips up the voice
 def pronounce(t):
     t = re.sub(r'\bpres\.?\s', 'president ', t)
-    return t.replace('ofc ', 'officer ').replace('balling ', 'bawlin ').replace('card-card', 'card card').replace('hack-hack', 'hack hack')
+    return t.replace('ofc ', 'officer ').replace('balling ', 'bawlin ').replace('card-card', 'card card').replace('hack-hack', 'hack hack').replace('bec/ky ha/ck', 'bek. kee. ha. kuh.')
 
 src = open(os.path.join(ROOT, 'js', 'fighters.js')).read()
 names = re.findall(r"""id: '\w+', name: (?:'([^']+)'|"([^"]+)"), short:""", src)
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
         keys = {slug(line), slug(spoken)}   # config.js rewrites "pres." before some lines reach the engine
         wav = os.path.join(tmp, 'x.wav')
         speed, pitch = SHOUT.get(line, (118, 16))
-        if line.startswith('becky becky hack hack'): speed = round(speed * 1.5)   # rattled off fast, on purpose
+        if line.startswith('bec/ky ha/ck'): speed = round(speed * 0.85)   # chopped up, one hacked piece at a time
         subprocess.run(['espeak-ng', '-v', 'en-us+m3', '-s', str(speed), '-p', str(pitch), '-g', '4', '-w', wav, spoken], check=True)
         for k in keys:
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', FILTER, '-b:a', '64k', os.path.join(OUT, k + '.mp3')], check=True)
