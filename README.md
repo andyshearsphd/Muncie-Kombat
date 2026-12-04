@@ -38,8 +38,10 @@ It then opens full screen like an app. On Android, use the browser menu and choo
 
 ## Modes
 
-- **Arcade Ladder:** pick a fighter and climb the tower. You fight every other fighter in random order on random arenas, then the four bosses: Ofc Tinkle at City Hall, Fruit Jar Golem at the Glass Works, Slum Lord at The Rental, and Devil Dan in City Hall. That is 23 fights.
+- **Arcade Ladder:** pick a fighter and climb the tower. You fight every other fighter in random order on random arenas, then the four bosses: Ofc Tinkle at City Hall, Fruit Jar Golem at the Glass Works, Slum Lord at The Rental, and Devil Dan in City Hall. That is 23 fights. BACK on the ladder screen takes you to fighter select; pick someone new and you pick up at the same step.
 - **Single Match:** pick your fighter, your opponent and the arena. Every boss, Devil Dan included, can be picked as the opponent.
+
+The **DIFFICULTY** button on the title screen switches between EASY, NORMAL and HARD and remembers your choice. Leave the title screen alone for 20 seconds and a computer-vs-computer demo fight starts; tap anywhere to go back.
 
 Matches are best of three rounds. Win the deciding round and you get FINISH HIM.
 
@@ -152,7 +154,7 @@ The Tillotson Overpass stage fatality:
 
 Plain JavaScript and the HTML canvas, with no build step and no libraries. Every fighter, arena, sound and piece of music is drawn or synthesized in code at runtime. The one exception is the announcer: a robot voice recorded ahead of time into `voice/` (the same voice as POTUS Kombat). Open `index.html` from any static web server to run it locally.
 
-Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine, currently 1.12.6 (the version is always in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. Muncie Kombat uses none of the opt-in options added for POTUS Kombat in 1.10 through 1.12, so it plays as before apart from the engine's fixes. Muncie Kombat's own content lives in `js/`:
+Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine, currently 1.12.6 (the version is always in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. From the engine's opt-in options, Muncie Kombat turns on the difficulty setting, the title-screen demo, firm body spacing with point-blank hits, the ladder BACK that keeps your climb, move words over the fighter's head, and full-health flawless wins (all in `js/config.js`). Muncie Kombat's own content lives in `js/`:
 
 | File | What it is |
 | --- | --- |

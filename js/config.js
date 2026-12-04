@@ -67,6 +67,14 @@ window.GAME = {
   mascot: 'hippo',                                       // head on the title emblem
   toasty: { fighter: 'hippo', text: 'SQUARE SLICED!' },  // pops in after some uppercuts
 
+  // ---------- engine options (Kombat Engine 1.11 and 1.12) ----------
+  difficulty: true,      // EASY / NORMAL / HARD on the title screen, saved between visits
+  demo: 20,              // a CPU vs CPU demo fight after 20 seconds on the title screen
+  spacing: 1.0,          // firm spacing between bodies, and point-blank hits when jammed together
+  ladderKeep: true,      // BACK on the ladder goes to fighter select and keeps your step
+  wordsAtFighter: true,  // move words (STUNNED, COUNTERED) over the fighter's head
+  flawlessFull: true,    // a win at full health is flawless, even after losing some and winning it back
+
   // ---------- title screen: the Purple Hippo and Devil Dan square off on the Tillotson Overpass ----------
   titleScene(g, W, H, t) {
     const R = RIG, FL = STAGES.FLOOR;
