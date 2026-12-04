@@ -190,6 +190,8 @@ const SFX = (() => {
   }
   // ---------- game tunes played over the industrial kit ----------
   // tune: { name, bpm, notes: 'E4/2 D4/2 r/4 ...' (note or r, '/' length in 16th steps), chords: 'C G Am F' (one per chordSteps, default 16) }
+  // 1.11: follow: true keeps the chords in step with the melody instead of the drum bars, so they still match
+  // after the drum-only sections; write the melody in whole bars, starting on a downbeat (a pickup goes at the end)
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function midi(n) { const m = /^([A-G])([#b]?)(-?\d)$/.exec(n); if (!m) return null; return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); }
   function compile(t) {
@@ -199,10 +201,10 @@ const SFX = (() => {
     const chords = t.chords.trim().split(/\s+/).map(c => { const m = /^([A-G])([#b]?)(m?)/.exec(c); return { pc: (NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12, min: !!m[3] }; });
     return Object.assign(t, { steps, ch: chords, cs: t.chordSteps || 16 });
   }
-  let TUNES = null, MENU = null;
-  function setTunes(list, menu) { TUNES = list ? list.map(compile) : null; MENU = menu ? compile(menu) : null; }
+  let TUNES = null, MENU = null, ENDING = null;
+  function setTunes(list, menu, ending) { TUNES = list ? list.map(compile) : null; MENU = menu ? compile(menu) : null; ENDING = ending ? compile(ending) : null; }
   function tuneStep(T, i, t, sd, menu) {
-    const s = i & 15, bar = i >> 4, sec = menu ? 'M' : FORM[(bar >> 1) % FORM.length], c = T.ch[Math.floor(i / T.cs) % T.ch.length], r = c.pc + MU.tr;
+    const s = i & 15, bar = i >> 4, sec = menu ? 'M' : FORM[(bar >> 1) % FORM.length], c = T.ch[Math.floor((T.follow ? MU.mstep % T.steps.length : i) / T.cs) % T.ch.length], r = c.pc + MU.tr;
     if (!menu) {
       if (sec !== 'D' && KICK[s]) DR.kick(t);
       if (sec !== 'A' && SNARE[s]) DR.snare(t);
@@ -226,14 +228,14 @@ const SFX = (() => {
   }
   function music(name, tr = 0, tune = null) {
     if (!ac) return;
-    const T = name === 'fight' && TUNES && tune != null ? TUNES[((tune % TUNES.length) + TUNES.length) % TUNES.length] : name === 'menu' ? MENU : null;
+    const T = name === 'fight' && TUNES && tune != null ? TUNES[((tune % TUNES.length) + TUNES.length) % TUNES.length] : name === 'menu' ? MENU : name === 'ending' ? ENDING || MENU : null;
     if (MU.track === name && MU.tr === tr && MU.tune === T) return;
     MU.track = name; MU.tr = tr; MU.tune = T; MU.step = 0; MU.mstep = 0; MU.next = ac.currentTime + 0.08;
     if (!MU.timer) MU.timer = setInterval(() => {
       if (!MU.track || !ac || muted) { if (ac) MU.next = ac.currentTime + 0.05; return; }
       const T2 = MU.tune, sd = 60 / (T2 && T2.bpm ? T2.bpm : MU.track === 'fight' ? 132 : 92) / 4;
       while (MU.next < ac.currentTime + 0.14) {
-        if (T2) tuneStep(T2, MU.step, MU.next, sd, MU.track !== 'fight');
+        if (T2) tuneStep(T2, MU.step, MU.next, sd, MU.track === 'menu');
         else (MU.track === 'fight' ? fightStep : menuStep)(MU.step, MU.next, sd);
         MU.step++; MU.next += sd;
       }
@@ -245,6 +247,9 @@ const SFX = (() => {
     whoosh: () => noise(0.12, 0.12, 900, 0.7, 'bandpass', 0, 0.02, 2400),
     punch: () => { noise(0.1, 0.45, 500, 0.8, 'lowpass'); tone(120, 0.1, 'sine', 0.4, -60); },
     kick: () => { noise(0.14, 0.5, 380, 0.8, 'lowpass'); tone(90, 0.14, 'sine', 0.45, -40); },
+    // 1.10: a deep explosion with a long rumble, and a sci-fi laser zap
+    boom: () => { noise(0.08, 0.9, 2400, 0.5, 'lowpass'); tone(48, 1.1, 'sine', 0.85, -26); tone(34, 1.4, 'triangle', 0.5, -12, 0.05); noise(1.3, 0.6, 180, 0.6, 'lowpass', 0.04); noise(0.5, 0.35, 900, 0.8, 'bandpass', 0.02); },
+    pew: () => { for (let i = 0; i < 2; i++) { tone(1900, 0.16, 'square', 0.16, -1500, i * 0.19); tone(1300, 0.18, 'sawtooth', 0.1, -1050, i * 0.19); } },
     big: () => { noise(0.3, 0.6, 300, 0.6, 'lowpass'); tone(70, 0.3, 'sine', 0.6, -35); noise(0.25, 0.25, 1800, 1, 'bandpass', 0.02); },
     block: () => { tone(900, 0.05, 'square', 0.12); noise(0.06, 0.2, 2500, 2); },
     splat: () => { noise(0.22, 0.35, 700, 1.2, 'bandpass', 0, 0.01, 200); tone(60, 0.15, 'sine', 0.3, -20); },
@@ -269,7 +274,8 @@ const SFX = (() => {
     train: () => { for (let i = 0; i < 10; i++) noise(0.12, 0.35, 300, 1, 'lowpass', i * 0.13); noise(1.4, 0.25, 800, 0.5, 'bandpass'); },
     fire: () => { noise(0.5, 0.3, 900, 0.5, 'bandpass', 0, 0.05, 300); tone(150, 0.4, 'sawtooth', 0.1, 100); },
     proj: () => { tone(300, 0.2, 'sawtooth', 0.15, 400); noise(0.15, 0.15, 1500, 1); },
-    gong: () => { tone(98, 2.2, 'sine', 0.5); tone(147, 1.8, 'sine', 0.2); tone(207, 1.4, 'triangle', 0.12); },
+    // 1.12.5: GAME.gongVol scales the gong (fighter select, ladder, round start); default 1
+    gong: () => { const v = (typeof GAME !== 'undefined' && GAME.gongVol != null) ? GAME.gongVol : 1; tone(98, 2.2, 'sine', 0.5 * v); tone(147, 1.8, 'sine', 0.2 * v); tone(207, 1.4, 'triangle', 0.12 * v); },
     scream: () => { tone(700, 0.7, 'sawtooth', 0.12, -450); tone(720, 0.7, 'square', 0.06, -470); },
     squeak: () => { tone(1400, 0.08, 'square', 0.12, 300); tone(1800, 0.12, 'square', 0.1, -400, 0.08); },
     slash: () => noise(0.09, 0.3, 3500, 1, 'bandpass', 0, 0.005, 1200),

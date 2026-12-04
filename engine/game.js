@@ -33,7 +33,15 @@
     ladderGoal: '',           // "19 FIGHTS TO <ladderGoal>" on the ladder screen
     endingLine: '',           // line under the champion on the ending screen
     endingScene: null,        // (g, W, H, t, def, kit) paints the whole ending screen
-    toasty: null,             // { fighter, text }: a head that pops in after some uppercuts
+    toasty: null,             // { fighter, text, chance, combo }: a head that pops in after some uppercuts (chance, default 0.14)
+                              //   1.11: combo: n also pops it in after an n-hit combo
+    popins: null,             // 1.11: { event: { fighter, text, fill, roll, head(g, st) } } cameos for game events (see the README)
+    vsFatalChance: 0.8,       // 1.11: how often the CPU picks a matchup fatality when it has one for this opponent
+    closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
+    difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
+    cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
+    cpuFumble: 0,             // 1.11: how often a CPU winner dithers until the FINISH moment passes (the cpuMissedFatality pop-in)
+    demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
     // fighting
     projectiles: {},          // game-defined projectile kinds (see the README)
@@ -41,6 +49,11 @@
     comboDamage: { from: 3, scale: 0.85, cap: 30, healCap: 6 },  // hits after the 3rd of a combo shrink; one combo takes at most cap
     juggleCap: 3,             // launches per trip through the air before the opponent can't be hit until they land (0 = off)
     wallPush: true,           // hitting someone pinned at the edge pushes the attacker back instead
+    ladderKeep: false,        // 1.12.4: ladder BACK goes to fighter select and keeps your step for the new fighter
+    ladderScale: 1, ladderShift: 0, ladderTitle: '',   // 1.12.3: the ladder tower's size, its shift leftward, and a title for the opening scan
+    wordsAtFighter: false,    // 1.12.2: special-move words over the fighter's head instead of on their half of the screen
+    flawlessFull: false,      // 1.12.2: a win at full health counts as flawless, even if health was lost and won back
+    spacing: 0.78,            // 1.11: how close two standing bodies can get, as a share of their widths; 1.0 = firm spacing plus point-blank hits
     cpuWallEscape: true,      // a cornered CPU tries harder to get out
     // sound
     calls: null,              // announcer wording: { fight, round, finish, fatality, flawless, wins, next, mirror, endurance }
@@ -49,6 +62,7 @@
     muteKey: null,            // where this game saves its mute setting
     tunes: null,              // fight music: [{ name, bpm, notes, chords, chordSteps }]
     menuTune: null,           // menu music in the same form
+    endingTune: null,         // 1.10: music for the ending screen after the last boss, in the same form (menu music if left out)
   }, window.GAME || {});
   // announcer calls: any of these can be replaced by the game
   const CALL = Object.assign({ fight: 'FIGHT!', round: 'ROUND', finish: null, fatality: 'FATALITY', flawless: 'FLAWLESS VICTORY', wins: 'WINS', next: 'NEXT FIGHTER', mirror: 'MIRROR MATCH', endurance: 'ENDURANCE' }, G.calls || {});
@@ -56,7 +70,7 @@
   if (G.voice) SFX.voice(G.voice);
   if (G.voiceClips) SFX.setClips(G.voiceClips);
   if (G.muteKey) SFX.setKey(G.muteKey);
-  if (G.tunes || G.menuTune) SFX.setTunes(G.tunes, G.menuTune);
+  if (G.tunes || G.menuTune || G.endingTune) SFX.setTunes(G.tunes, G.menuTune, G.endingTune);
   const mascotDef = () => G.mascot && ROSTER.ALL[G.mascot];
 
   // ---------- poses ----------
@@ -123,6 +137,10 @@
     parry: P({ hy: 6, lean: 0.25, head: 0.0, aF: [1.6, 0.35], aB: [1.4, 0.6], fF: [16, 0], fB: [-15, 0] }),
     loom: P({ hy: 2, lean: 0.95, head: 0.5, aF: [1.45, 0.6], aB: [1.35, 0.7], fF: [20, 0], fB: [-16, 0] }),
     liftUp: P({ hy: 4, lean: -0.15, head: -0.25, aF: [2.6, 0.6], aB: [2.5, 0.7], fF: [13, 0], fB: [-13, 0] }),
+    // 1.12.1: an overhand throw (a football, a fastball): cocked back behind the head, then over the top
+    over0: P({ hy: 4, lean: -0.3, head: -0.1, aF: [3.6, 1.9], aB: [1.5, 0.2], fF: [16, 0], fB: [-14, 0] }),
+    over1: P({ hy: 6, lean: 0.35, head: 0.15, aF: [1.85, 0.1], aB: [0.4, 0.5], fF: [18, 0], fB: [-12, 0] }),
+    pointUp: P({ hy: 4, lean: -0.15, head: -0.45, aF: [2.75, 0.08], aB: [0.35, 0.4], fF: [14, 0], fB: [-14, 0] }),
     heldUp: t => P({ hy: 2, lean: -0.2 + Math.sin(t * 30) * 0.12, head: -0.5 + Math.sin(t * 34) * 0.3, aF: [0.5, 0.6], aB: [0.3, 0.7], fF: [6, -6], fB: [-6, -8] }),
   });
   PS.down = f => { const L = f.d.thigh + f.d.shin; return P({ rot: -PI / 2, hyA: L * 0.96 - f.d.back * 0.75, aF: [0.9, 0.4], aB: [0.6, 0.3], lF: [0.15, 0.1], lB: [-0.05, 0.15], head: 0.2 }); };
@@ -153,6 +171,9 @@
     hammer: { air: 1, t: [0.02, 0.35, 0], dmg: 9, limb: 'handFx', rad: 9, fx: 'knock', vy: -260, vx: 240, spin: 0, snd: 'big', nocap: 1, pose: PS.hammer },
     mkick: { air: 1, t: [0.0, 0.9, 0], dmg: 13, limb: 'toeF', rad: 9, fx: 'launch', vy: -620, vx: 230, spin: 1, snd: 'big', pose: PS.flykick },
     proj: { t: [0.2, 0.02, 0.24], spawn: 1, keys: K([0, STANCE], [0.13, PS.proj0], [0.2, PS.proj1], [0.36, PS.proj1], [0.46, STANCE]) },
+    // 1.10: a projectile with point: true is called down by pointing at the sky instead of thrown
+    overhand: { t: [0.3, 0.02, 0.3], spawn: 1, keys: K([0, STANCE], [0.22, PS.over0], [0.3, PS.over1], [0.44, PS.over1], [0.6, STANCE]) },
+    point: { t: [0.24, 0.02, 0.5], spawn: 1, keys: K([0, STANCE], [0.16, PS.pointUp], [0.7, PS.pointUp], [0.78, STANCE]) },
   };
   const SP2 = {
     rush: { t: [0.1, 0.43, 0.2], dmg: 12, box: [0, 38, 20, 96], fx: 'knock', vy: -460, vx: 320, spin: 0, speed: 330, snd: 'big' },
@@ -177,7 +198,21 @@
 
   // ---------- state ----------
   let screen = 'title', paused = false, mode = 'ladder';
-  const game = { phase: 'intro', pt: 0, round: 1, timer: 99, time: 0, freeze: 0, shake: 0, flash: 0, banners: [], bubbles: [], toasty: 0, scene: null, script: null };
+  const game = { phase: 'intro', pt: 0, round: 1, timer: 99, time: 0, freeze: 0, shake: 0, flash: 0, banners: [], bubbles: [], toasty: 0, scene: null, script: null, pops: [], demo: false };
+  // 1.11: saved settings and discovered secrets
+  const saveKey = (G.muteKey || 'kombat') + '_';
+  const store = { get(k, d) { try { const v = localStorage.getItem(saveKey + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(saveKey + k, JSON.stringify(v)); } catch (e) {} } };
+  const DIFF = [{ name: 'EASY', cpu: 0.6, hurt: 0.8 }, { name: 'NORMAL', cpu: 1, hurt: 1 }, { name: 'HARD', cpu: 1.3, hurt: 1.15 }];
+  let diff = G.difficulty ? store.get('difficulty', 1) : 1;
+  const found = new Set(store.get('secrets', []));
+  // 1.11: a matchup fatality this fighter has against that opponent, if any
+  const vsFatal = (f, o) => (f.def.vsFatals || []).find(x => [].concat(x.vs).includes(o.def.id));
+  // 1.11: pop-ins: a cameo slides in from the side for a moment (GAME.popins[name])
+  function popin(name, delay = 0) {
+    const P0 = G.popins && G.popins[name]; if (!P0 || game.demo) return;
+    after(delay, () => { game.pops.push({ P: P0, t: 0, life: P0.life || 2.2 }); if (P0.sfx && SFX[P0.sfx]) SFX[P0.sfx](); else SFX.squeak(); });
+  }
   const ladder = { pick: 0, opps: [], rung: 0, stages: [] };
   let p1 = null, p2 = null, projs = [], stage = null, cam = 0, zoom = 1, camDY = 0;
   const sel = { i: 0, o: 0, s: 0 };
@@ -186,6 +221,13 @@
   // chair fighters sit: their hip rides at seat height, so they stand shorter and wider
   const seatH = d => d.shin + d.footH * 0.9 + 2 * d.k;
   function hurtH(f) { return (f.def.chair ? seatH(f.d) : (f.d.thigh + f.d.shin) * 0.96) + f.d.torso + f.d.neck + 16 * f.d.k; }
+  // 1.12.2: where a move's word goes. Off: each fighter's half of the screen. wordsAtFighter: just over that fighter's head
+  function isFlawless(f) { return f.dmgTaken <= 0 || (G.flawlessFull && f.hp >= 99.5); }
+  function wordAt(f) {
+    if (!G.wordsAtFighter) return { y: 96, x: f === p1 ? W * 0.27 : W * 0.73 };
+    const wy = f.y - hurtH(f) * 1.25, sy = FLOOR * (1 - zoom) + camDY + wy * zoom;
+    return { x: clamp((f.x - cam) * zoom, 60, W - 60), y: clamp(sy, 54, H - 60) };
+  }
   function halfW(f) { return Math.max(f.d.belly, f.d.back, f.d.hipW, f.def.chair ? f.d.thigh * 0.7 : 0) * 0.85; }
   // a seated version of any pose: the legs stay bent at the seat, the upper body still moves
   function chairPose(f, p) {
@@ -254,17 +296,18 @@
     const CD = G.comboDamage, heal = Math.min(100 - f.hp, n * 2, CD && CD.healCap != null ? CD.healCap : 1e9);
     if (f.hp > 0 && game.phase === 'fight') f.hp += heal;
     banner(n + ' HIT COMBO', { size: 17, fill: 'gold', life: 1.4, y: 52, x: f === p1 ? W * 0.27 : W * 0.73 });
+    if (G.toasty && G.toasty.combo && n >= G.toasty.combo && !game.toasty) { game.toasty = 1.4; SFX.squeak(); }
     if (heal > 0.5) banner('+' + Math.round(heal) + ' HEALTH', { size: 10, fill: 'green', life: 1.4, y: 70, x: f === p1 ? W * 0.27 : W * 0.73 });
     SFX.select();
   }
   function startMove(f, mv) {
-    f.state = 'attack'; f.move = mv; f.mt = 0; f.hitDone = false; f.claws = 0; f.snapPose = true;
+    f.state = 'attack'; f.move = mv; f.mt = 0; f.hitDone = false; f.claws = 0; f.snapPose = true; f.leapt = false; f.leapDone = false;   // 1.12.1: one leap per move
     if (!mv.spawn && !mv.grab) SFX.whoosh();
   }
   // any special slot: 'proj' throws the slot's projectile, every other kind is a move from SP2
   function startSpecial(f, sp) {
     f.curSp = sp;
-    if (sp.kind === 'proj') { startMove(f, MV.proj); return; }
+    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
@@ -317,7 +360,7 @@
     bleed(v, cx, cy, Math.round(dmg * 5), dir, mv.upper ? 1.9 : 1.2);
     gore(v, cx, cy, dir, dmg, mv);
     game.freeze = mv.upper ? 0.11 : dmg >= 10 ? 0.08 : 0.055;
-    if (mv.upper) { game.shake = 5; if (G.toasty && Math.random() < 0.14 && !game.toasty) { game.toasty = 1.4; SFX.squeak(); } }
+    if (mv.upper) { game.shake = 5; if (G.toasty && Math.random() < (G.toasty.chance != null ? G.toasty.chance : 0.14) && !game.toasty) { game.toasty = 1.4; SFX.squeak(); } }
     const heavy = v.def.stats.armor && (mv.fx === 'stun') && v.hp > 0;
     let fx = mv.fx;
     if (heavy) { v.flashT = 0.1; return; }
@@ -344,8 +387,20 @@
   }
   function damage(v, amt, a) {
     if (amt <= 0) return;
+    if (v === p1 && !game.demo) amt *= DIFF[diff].hurt;
     v.hp = Math.max(0, v.hp - amt); v.dmgTaken += amt;
     if (v.hp <= 0 && game.phase === 'fight') ko(v, a);
+    else if (v.def.turn && v.hp > 0 && v.hp <= v.def.turn.hp && game.phase === 'fight') turnCoat(v);
+  }
+  // 1.11: def.turn = { hp, into, word }: below hp health the fighter changes into another fighter mid-fight
+  // (a turncoat changing sides), and stays changed for the rest of the match
+  function turnCoat(v) {
+    const into = ROSTER.ALL[v.def.turn.into], word = v.def.turn.word;
+    if (!into) return;
+    v.def = into; v.d = into.dk; v.snapPose = true; v.turned = true;
+    game.flash = 0.2; game.shake = Math.max(game.shake, 8); SFX.gong();
+    for (let i = 0; i < 16; i++) FX.puff(v.x + rnd(-20, 20), v.y - rnd(10, hurtH(v)), 'rgba(230,230,235,0.7)', 1, 2);
+    if (word) { banner(word, { size: 22, fill: 'blood', life: 1.6, y: 96 }); say(spoken(word)); }
   }
 
   // ---------- round flow ----------
@@ -357,6 +412,13 @@
     a.wins++;
     game.loser = v; game.winner = a;
     const decided = a.wins >= 2;
+    if (game.round === 1) game.r1 = a;
+    // 1.11: pop-ins for a comeback by the player and a close win by the CPU
+    if (decided && a === p1 && game.r1 === p2) popin('comeback', 1.0);
+    if (decided && a === p2 && a.hp < G.closeWin) popin('closeCpuWin', 0.6);
+    // 1.10: deathBy: { winnerId: 'script' } plays that script when that fighter wins (a boss who surrenders to one rival)
+    const by = v.def.deathBy && v.def.deathBy[a.def.id];
+    if (decided && by) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; v.bossDie = true; v.deathId = by; return; }
     if (decided && (!v.def.boss || v.def.plainFinish)) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; return; }
     if (decided && v.def.boss && !v.def.plainFinish) { game.phase = 'finishwait'; game.pt = 0; v.finishing = true; v.bossDie = true; return; }
     v.dead = true;
@@ -365,7 +427,7 @@
     winText(a);
   }
   function winText(a) {
-    const flawless = a.dmgTaken <= 0;
+    const flawless = isFlawless(a);
     after(0.7, () => { banner(a.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 3.0, y: 40, hold: 0.8, dock: { y: 34, size: 15 } }); say(spokenName(a.def) + ' ' + spoken(CALL.wins)); });
     if (flawless) after(2.0, () => { banner(CALL.flawless, { size: 12, fill: 'fire', y: 52, life: 2.2 }); say(spoken(CALL.flawless)); });
   }
@@ -373,6 +435,7 @@
     // stage fatality: uppercut off the trestle
     if (stage.pit && mv.upper) { startFatality(a, v, stage.pit === true ? stage.id : stage.pit); return; }
     v.dead = true; v.finishing = false;
+    popin(a === p1 ? 'missedFatality' : 'cpuNoFatality', 1.2);
     SFX[mv.snd || 'punch'](); bleed(v, v.x, v.y - hurtH(v) * 0.7, 30, a.face, 1.4);
     launch(v, a.face * 200, -320);
     game.phase = 'matchend'; game.pt = 0;
@@ -380,9 +443,15 @@
   }
   function startFatality(a, v, id) {
     game.phase = 'fatality'; game.pt = 0;
+    // 1.12: yieldTo: { winnerId: 'script' }: any fatality that winner lands on this fighter plays that script instead
+    const yld = v.def.yieldTo && v.def.yieldTo[a.def.id];
+    if (yld) id = yld;
+    const vf = vsFatal(a, v);
+    if (a === p1 && !game.demo && vf && vf.id === id && !found.has(id)) { found.add(id); store.set('secrets', [...found]); }
     a.state = 'script'; v.state = 'script'; a.move = null; v.move = null; v.finishing = false;
     projs = [];
     game.banners = [];
+    game.fz = null;
     game.script = FATAL.start(id || (a.def.fatal ? a.def.fatal.id : 'generic'), a, v, fatalAPI);
   }
   const fatalAPI = {
@@ -395,11 +464,14 @@
     scene: fn => { game.scene = fn; },
     setCam: v => { cam = v; zoom = 1; },
     hurtH,
+    get stage() { return stage && stage.id; },   // 1.11: the arena's id
+    zoom: (z, x, y) => { game.fz = z && z !== 1 ? { z, x, y } : null; if (!game.fz) { zoom = 1; camDY = 0; } },   // 1.11: zoom in on x (and y), or zoom(1) to go back
+    popin,                                        // 1.11: popin(name, delay) shows one of GAME.popins
   };
   function bossDeath(v) {
     game.phase = 'fatality'; game.pt = 0;
-    v.state = 'script'; setWin(game.winner);
-    game.script = FATAL.start(v.def.death || 'generic', game.winner, v, fatalAPI);
+    v.state = 'script'; setWin(game.winner); game.fz = null;
+    game.script = FATAL.start(v.deathId || v.def.death || 'generic', game.winner, v, fatalAPI);
   }
   function startRound() {
     if (game.pairDef) { if (p2.def !== game.firstDef) { const nf = newFighter(game.firstDef, 1); nf.wins = p2.wins; nf.cpu.lvl = p2.cpu.lvl; p2 = nf; } game.tagNext = game.pairDef; } else game.tagNext = null;
@@ -431,10 +503,13 @@
     game.pairDef = meta.pair || null; game.firstDef = oppDef;
     const lv = ladder.rung / Math.max(1, ladder.opps.length - 1);
     p2.cpu.lvl = oppDef.cpuLvl != null ? oppDef.cpuLvl : mode === 'single' ? (oppDef.boss ? 0.6 : 0.38) : oppDef.boss ? 0.55 + lv * 0.2 : 0.12 + lv * 0.5;
+    if (!game.demo) p2.cpu.lvl = Math.min(0.97, p2.cpu.lvl * DIFF[diff].cpu);   // 1.11: the difficulty setting
     stage = STAGES.get(ladder.stages[ladder.rung]);
-    game.round = 1;
+    game.round = 1; game.r1 = null; game.pops = [];
     screen = 'play'; paused = false;
-    SFX.music('fight', G.tunes ? 0 : [0, 2, 3, -2, 5, -4, 1, -3, 0][ladder.rung % 9], G.tunes ? (oppDef.tune != null ? oppDef.tune : ladder.rung + (mode === 'single' ? sel.o : 0)) : null);
+    // the tune: the opponent's own (bosses), else the arena's (1.10), else the next in the rotation
+    const stTune = STAGES.tune ? STAGES.tune(stage.id) : null;
+    SFX.music('fight', G.tunes ? 0 : [0, 2, 3, -2, 5, -4, 1, -3, 0][ladder.rung % 9], G.tunes ? (oppDef.tune != null ? oppDef.tune : stTune != null ? stTune : ladder.rung + (mode === 'single' ? sel.o : 0)) : null);
     startRound();
     if (meta.mirror || meta.pair) { const w = meta.mirror ? CALL.mirror : CALL.endurance; banner(w, { size: 16, fill: 'blood', life: 1.3, y: 112 }); }
   }
@@ -451,7 +526,9 @@
     const rot = STAGES.ROTATION.slice();
     for (let i = rot.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rot[i], rot[j]] = [rot[j], rot[i]]; }
     const reg = others.concat(mid);
-    ladder.stages = reg.map((f, i) => rot[i % rot.length]).concat(ROSTER.BOSSES.map((b, i) => b.arena || rot[(reg.length + i) % rot.length]));
+    // 1.10: an arena made for this matchup (pairs) takes the place of the dealt one
+    const me = ROSTER.FIGHTERS[ladder.pick].id, paired = f => STAGES.pairArenas ? STAGES.pairArenas(me, f.id) : [];
+    ladder.stages = reg.map((f, i) => { const pa = paired(f); return pa.length ? pick(pa) : rot[i % rot.length]; }).concat(ROSTER.BOSSES.map((b, i) => b.arena || rot[(reg.length + i) % rot.length]));
     ladder.rung = 0; ladder.scanned = false;
   }
 
@@ -462,6 +539,7 @@
   window.addEventListener('keydown', e => {
     if (!keys.has(e.code)) { if (e.code === 'KeyJ' || e.code === 'KeyZ') press.P = true; if (e.code === 'KeyK' || e.code === 'KeyX') press.K = true; }
     keys.add(e.code);
+    if (game.demo && screen === 'play') { endDemo(); SFX.unlock(); return; }
     if ((e.code === 'KeyP' || e.code === 'Escape') && screen === 'play') { paused = !paused; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if ((e.code === 'Enter' || e.code === 'Space') && screen !== 'play') uiKey();
@@ -498,6 +576,7 @@
   }
   function pressStart(id, x, y) {
     SFX.unlock();
+    if (game.demo && screen === 'play') { endDemo(); return; }
     if (screen === 'play' && !paused && game.phase !== 'fatality') {
       if (x < window.innerWidth * 0.5) { if (stickId === null) { stickId = id; stickOrigin = [x, y]; stickPeak = 0; placeStick(x, y); setKnob(0, 0); stickVec = [0, 0]; } return; }
       const hits = btnZone(x, y);
@@ -594,6 +673,8 @@
       f.matrix = 0.8; game.slow = Math.max(game.slow || 0, 0.25); SFX.whoosh(); return;
     }
     if ((c.P || c.K) && game.phase === 'finish' && game.winner === f) {
+      const vf = vsFatal(f, o);
+      if (vf && c[vf.btn] && motion(f, vf.motion, vf.win || 0.75)) { f.hist = []; startFatality(f, o, vf.id); return; }
       for (const fs of f.def.fatalList) if (c[fs.btn] && motion(f, fs.motion, fs.win || 0.75)) { f.hist = []; startFatality(f, o, fs.id); return; }
     }
     for (const sp of f.def.specials) {
@@ -643,7 +724,9 @@
     if (game.phase === 'finish' && game.winner === f) {
       c.fatalT += dt;
       if (c.fatalT > 0.9) {
-        if (c.fatalT < 1.15) c.doFatal = f.def.fatalList.length > 0;
+        if (c.fatalT < 1.15) { c.fumble = Math.random() < (G.cpuFumble || 0); c.doFatal = !c.fumble && f.def.fatalList.length > 0 && Math.random() > (G.cpuSkipFatal || 0); c.vs = vsFatal(f, o) && Math.random() < G.vsFatalChance; }
+        if (c.fumble) return out;   // 1.11: stands there until the moment passes
+        if (c.doFatal && c.vs) { startFatality(f, o, vsFatal(f, o).id); return out; }
         if (c.doFatal) { const L = f.def.fatalList, fs = L.length > 1 && Math.random() < (L.length > 2 ? 0.55 : 0.25) ? L[1 + ((Math.random() * (L.length - 1)) | 0)] : L[0]; startFatality(f, o, fs.id); return out; }
         if (dist > 50) out.tok = 'F'; else out.P = true;
       }
@@ -799,7 +882,8 @@
         }
         break;
       }
-      case 'hit': f.vx *= 1 - dt * 8; if (f.blind > 0) f.vx += Math.sin(f.t * 3) * 6; if (f.st >= (f.daze ? 1.1 : f.stunT || 0.26)) { f.state = 'idle'; f.daze = false; f.blind = 0; } break;
+      case 'hit': f.vx *= 1 - dt * 8; if (f.blind > 0) f.vx += Math.sin(f.t * 3) * 6;
+        if (f.y < FLOOR) { f.vy = (f.vy || 0) + GRAV * dt; f.y = Math.min(FLOOR, f.y + f.vy * dt); if (f.y >= FLOOR) { f.vy = 0; SFX.land(); } }   // 1.12.1: stunned in midair (a raccoon to the face) drops to the floor if (f.st >= (f.daze ? 1.1 : f.stunT || 0.26)) { f.state = 'idle'; f.daze = false; f.blind = 0; } break;
       case 'down': f.vx *= 1 - dt * (f.skid > 0 ? 2.5 : 6); if (f.skid > 0) { f.skid -= dt; if (Math.random() < 0.6) FX.dust(f.x, FLOOR, 1);
         if (Math.random() < 0.3) FX.blood(f.x, FLOOR - 3, 1, 0, 0.3); } if (f.dead && !f.finishing) break; if (f.st > (f.finishing ? 0.9 : 0.7)) { f.state = 'getup'; f.st = 0; } break;
       case 'getup': if (f.st > 0.35) { f.state = 'idle'; f.stomped = false; f.wokeT = game.time; } break;
@@ -886,7 +970,7 @@
       return;
     }
     if (k === 'rise') {
-      if (!f.leapt && f.mt >= su) { f.leapt = true; m.airborne = true; f.vy = -(m.rv || 640); f.vx = f.face * (m.rx || 70); SFX.whoosh(); }
+      if (!f.leapt && !f.leapDone && f.mt >= su) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -(m.rv || 640); f.vx = f.face * (m.rx || 70); SFX.whoosh(); }
       if (f.leapt) {
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (m.fire) { const h = R.jointWorld(f, f.pose, 'handFx'); FX.fire(h[0], h[1], 2, 0.8); }
@@ -975,13 +1059,13 @@
       f.x += f.vx * dt;
     }
     if (k === 'leap') {
-      if (!m.airborne && f.mt >= su && !f.leapt) { f.leapt = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
+      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
       if (f.leapt && f.y < FLOOR + 1) {
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (f.def.fireTrail) FX.fire(f.x, f.y - 40, 1, 0.6);
         if (f.y >= FLOOR && f.vy > 0) {
           f.y = FLOOR; m.airborne = false; f.leapt = false; f.vx = 0; SFX.land(); FX.dust(f.x, FLOOR, 12);
-          if (m.quake) { game.shake = 7; SFX.thud(); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 110 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 8, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
+          if (m.quake) { game.shake = 12; SFX.thud(); SFX.big(); FX.dust(f.x - 60, FLOOR, 14); FX.dust(f.x + 60, FLOOR, 14); FX.dust(f.x, FLOOR, 18); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 140 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 10, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
           f.mt = su + ac; // go to recovery
         }
       }
@@ -1029,12 +1113,12 @@
         o.x = near; o.y = FLOOR; o.ro.scale = lerp(1, 0.84, ease(t / 0.6));
         if (Math.random() < 0.3) FX.puff(lerp(f.x, o.x, 0.5), FLOOR - hurtH(f) * 0.85, 'rgba(255,255,255,0.4)', 1, 1);
         if (t >= 0.85) end(() => { damage(o, dmg * 0.6, f); if (m.silence) o.silenceT = m.silence; o.state = 'hit'; o.st = 0; o.daze = true; o.vx = f.face * 40;
-          o.snapPose = true; SFX.squeak(); banner(m.word || 'STUNNED', { size: 12, fill: 'gold', life: 1.1, y: 96, x: o === p1 ? W * 0.27 : W * 0.73 }); });
+          o.snapPose = true; SFX.squeak(); banner(m.word || 'STUNNED', { size: 12, fill: 'gold', life: 1.1, ...wordAt(o) }); });
       } else {
         o.x = near; o.y = FLOOR;
         const per = dmg / 0.9 * dt; damage(o, per, f); if (f.hp > 0) f.hp = Math.min(100, f.hp + per * 0.8);
         if (Math.random() < 0.5) { const a = R.jointWorld(o, o.pose, 'chest'); FX.spark(a[0], a[1], '#ffd860', 2); }
-        if (t >= 0.9) end(() => { SFX.big(); o.state = 'hit'; o.st = 0; o.stunT = 0.4; o.vx = f.face * 160; o.snapPose = true; banner(m.word || 'DRAINED', { size: 12, fill: 'gold', life: 1.1, y: 96, x: f === p1 ? W * 0.27 : W * 0.73 }); });
+        if (t >= 0.9) end(() => { SFX.big(); o.state = 'hit'; o.st = 0; o.stunT = 0.4; o.vx = f.face * 160; o.snapPose = true; banner(m.word || 'DRAINED', { size: 12, fill: 'gold', life: 1.1, ...wordAt(f) }); });
       }
       return;
     }
@@ -1059,7 +1143,9 @@
     if (bd < 0) return best;
     // point blank: when the bodies are jammed together the fist is already past the target
     const ahead = (o.x - f.x) * f.face, reach = (sp[0] - f.x) * f.face + halfW(o);
-    if (ahead > -4 && ahead < reach && sp[1] > o.y - hurtH(o) - 6 && sp[1] < o.y + 4) return [(f.x + o.x) / 2 + f.face * 4, sp[1]];
+    // 1.11: and when they're jammed right on top of each other, a short strike connects whichever side they're on
+    const jam = G.spacing >= 0.9 && Math.abs(o.x - f.x) < (halfW(f) + halfW(o)) * 0.75;
+    if ((ahead > -4 || jam) && ahead < reach && sp[1] > o.y - hurtH(o) - 6 && sp[1] < o.y + 4) return [(f.x + o.x) / 2 + f.face * 4, sp[1]];
     return null;
   }
   function tryHit(f, o, m) {
@@ -1068,7 +1154,7 @@
       // the parry eats the hit and knocks the attacker back
       if (m.air) f.airHit = true; else f.hitDone = true;
       o.parried = true; SFX.clang(); game.freeze = 0.1; FX.spark((f.x + o.x) / 2, o.y - hurtH(o) * 0.6, '#ffe8a0', 16);
-      banner(o.move.word || 'COUNTERED', { size: 13, fill: 'gold', life: 1.1, y: 96, x: o === p1 ? W * 0.27 : W * 0.73 });
+      banner(o.move.word || 'COUNTERED', { size: 13, fill: 'gold', life: 1.1, ...wordAt(o) });
       if (f.state === 'attack') { f.state = 'idle'; f.move = null; }
       applyHit(o, f, PARRY_HIT, false, f.x, f.y - hurtH(f) * 0.6);
       return;
@@ -1132,14 +1218,25 @@
     if (C.sfx && SFX[C.sfx]) SFX[C.sfx](); else SFX.proj();
     f.projOut = C.cool || 1.4;
   }
+  // 1.10: boom: n on a projectile is an explosion of that size where it lands or hits (fireball, smoke, dirt, a deep blast)
+  function boom(x, y, C) {
+    const n = C.boom;
+    FX.fire(x, y, Math.round(10 * n), 1.6 * n); FX.puff(x, y - 6 * n, 'rgba(60,54,50,0.8)', Math.round(14 * n), 6 * n); FX.puff(x, y, 'rgba(255,180,80,0.7)', Math.round(6 * n), 4 * n);
+    FX.spark(x, y - 4, '#fff0a0', Math.round(16 * n)); FX.dust(x, FLOOR, Math.round(22 * n)); FX.burst(x, FLOOR - 2, Math.round(2 * n), ['chunk'], 0.8 * n);
+    game.shake = Math.max(game.shake, 6 + 4 * n); game.flash = Math.max(game.flash || 0, 0.05 * n);
+    const snd = C.boomSfx || 'boom'; if (SFX[snd]) SFX[snd]();
+  }
   function updateProjs(dt) {
     for (const p of projs) {
       if (p.delay > 0) { p.delay -= dt; if (!p.sky) { p.x = p.o.x + p.o.face * 32 * p.o.d.k; p.vx = Math.abs(p.vx) * p.o.face; } if (p.delay > 0) continue; if (p.sky && p.C.sfx2 && SFX[p.C.sfx2]) SFX[p.C.sfx2](); }
-      p.t += dt; p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.t += dt;
+      // 1.10: linger: n keeps a projectile on screen n seconds after it hits or lands (a beam that holds on its target)
+      if (p.dieAt != null) { if (p.t >= p.dieAt) p.dead = true; continue; }
+      p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.y > FLOOR - 4 && p.grav) { p.y = FLOOR - 4; p.vy = -Math.abs(p.vy) * (p.C && p.C.bounce != null ? p.C.bounce : 0.4); }
       if (p.C) {
         if (p.C.fire && Math.random() < 0.8) FX.fire(p.x - Math.sign(p.vx || 1) * 4, p.y, 1, 0.6);
-        if (p.sky && p.y >= FLOOR - 4) { p.dead = true; SFX.thud(); FX.dust(p.x, FLOOR, 14); if (p.C.fire) FX.fire(p.x, FLOOR - 4, 6, 1); game.shake = Math.max(game.shake, 4); }
+        if (p.sky && p.y >= FLOOR - 4) { p.dead = true; if (p.C.linger) { p.dead = false; p.y = FLOOR - 4; p.dieAt = p.t + p.C.linger; } if (p.C.boom) boom(p.x, FLOOR - 4, p.C); else { SFX.thud(); FX.dust(p.x, FLOOR, 14); if (p.C.fire) FX.fire(p.x, FLOOR - 4, 6, 1); game.shake = Math.max(game.shake, 4); } }
         if (p.C.boomerang && !p.back && p.t > (p.C.turn || 0.5)) { p.back = true; p.vx = -p.vx; }
         if (p.back && Math.abs(p.x - p.o.x) < 18) { p.dead = true; continue; }
       }
@@ -1154,7 +1251,7 @@
         v.parried = true; SFX.clang(); FX.spark(p.x, p.y, '#ffe8a0', 12); continue;
       }
       if (!invuln(v) && !juggled(v) && v.state !== 'script' && !p.hitV && overlap(box, hurtbox(v))) {
-        if (p.C && p.C.boomerang && !p.back) { p.back = true; p.vx = -p.vx; p.hitV = true; } else p.dead = true;
+        if (p.C && p.C.boomerang && !p.back) { p.back = true; p.vx = -p.vx; p.hitV = true; } else if (p.C && p.C.linger) { p.hitV = true; p.dieAt = p.t + p.C.linger; } else p.dead = true;
         const blocked = (v.state === 'block' || v.state === 'cblock') && Math.sign(p.x - v.x) === v.face;
         const mv = { dmg: p.dmg, fx: p.push ? 'knock' : 'stun', vx: p.push || 0, vy: -200, stun: 0.42, push: 110, snd: 'big', chip: 1 };
         if (p.kind === 'gust' || p.kind === 'howl') { mv.fx = 'stun'; mv.push = p.push; mv.stun = 0.3; }
@@ -1162,13 +1259,14 @@
         if (p.blind) mv.fx = 'blind';
         if (p.slow) { mv.fx = 'slow'; mv.slowT = p.C && p.C.slowT; }
         if (p.C) { if (p.C.fx) mv.fx = p.C.fx; if (p.C.launch) { mv.vx = p.C.launch[0]; mv.vy = p.C.launch[1]; } if (p.C.hitSfx && SFX[p.C.hitSfx]) SFX[p.C.hitSfx]();
-          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, y: 96, x: v === p1 ? W * 0.27 : W * 0.73 });
+          if (p.C.word) banner(p.C.word, { size: 14, fill: p.C.wordFill || 'gold', life: 1.1, ...wordAt(G.wordsAtFighter && p.o ? p.o : v) });   // over the thrower when anchored
           if (p.C.burstGibs) FX.burst(p.x, p.y, 3, p.C.burstGibs); }
         if (p.kind === 'log') { mv.fx = 'knock'; mv.vx = 220; mv.vy = -320; SFX.thud(); }
         if (p.kind === 'shimmer') { game.flash = 0.08; SFX.ding(); }
         if (p.kind === 'book') { SFX.thud(); FX.burst(p.x, p.y, 2, ['tooth']); }
-        if (p.kind === 'notice') banner('EVICTED', { size: 16, fill: 'blood', life: 1.1, y: 96, x: v === p1 ? W * 0.27 : W * 0.73 });
+        if (p.kind === 'notice') banner('EVICTED', { size: 16, fill: 'blood', life: 1.1, ...wordAt(v) });
         applyHit(p.o, v, mv, blocked, p.x, p.y, p);
+        if (p.C && p.C.boom && !p.boomed) { p.boomed = true; boom(p.x, Math.min(p.y, FLOOR - 4), p.C); }
         if (p.kind === 'can') { FX.burst(p.x, p.y, 4, ['chunk', 'bone', 'poop']); SFX.clang(); }
         if (p.kind === 'drumstick') FX.burst(p.x, p.y, 3, ['chunk', 'bone']);
         if (p.kind === 'poop') FX.puff(p.x, p.y, 'rgba(90,60,26,0.9)', 10, 3);
@@ -1307,24 +1405,39 @@
       pd: f.state === 'script' ? f.st2.pd : !!(f.state === 'attack' && f.move && f.move.kind === 'playdead' && f.mt < f.move.t[0])
     });
   }
+  // 1.11: bodies keep a firm distance (GAME.spacing, as a share of the two body widths; 0.78 was the old,
+  // looser rule). Someone in the air only passes over if they're really above the other one's head, and a push
+  // that would shove one fighter through the edge of the screen goes to the other one instead.
   function separate() {
     if (!p1 || !p2) return;
     const a = p1, b = p2;
     const both = ['script', 'held'];
     if (both.includes(a.state) || both.includes(b.state) || a.hidden || b.hidden || [a, b].some(f => f.state === 'attack' && f.move && (f.move.kind === 'wallrun' || f.move.kind === 'phase'))) return;
-    const ha = a.y < FLOOR - 40 || b.y < FLOOR - 40;
-    const minD = (halfW(a) + halfW(b)) * 0.78;
+    if (G.spacing >= 0.9 && (a.state === 'down' || b.state === 'down' || a.dead || b.dead)) return;   // firm spacing lets you stand over a fallen foe
+    const hi = a.y < b.y ? a : b, lo = hi === a ? b : a;
+    const over = G.spacing < 0.9 ? (a.y < FLOOR - 40 || b.y < FLOOR - 40) : hi.y < lo.y - hurtH(lo) * 0.72;
+    const minD = (halfW(a) + halfW(b)) * G.spacing;
     const dx = b.x - a.x;
-    if (!ha && Math.abs(dx) < minD) {
-      const push = (minD - Math.abs(dx)) / 2, s = dx >= 0 ? 1 : -1;
-      a.x -= push * s; b.x += push * s;
+    if (!over && Math.abs(dx) < minD) {
+      const s = dx >= 0 ? 1 : -1, need = minD - Math.abs(dx), [lo2, hi2] = limits();
+      let pa = need / 2, pb = need / 2;
+      // whoever is against the edge can't move; the other one takes the whole push
+      const roomA = s > 0 ? a.x - lo2 : hi2 - a.x, roomB = s > 0 ? hi2 - b.x : b.x - lo2;
+      if (roomA < pa) { pb += pa - Math.max(0, roomA); pa = Math.max(0, roomA); }
+      if (roomB < pb) { pa += pb - Math.max(0, roomB); pb = Math.max(0, roomB); }
+      a.x -= pa * s; b.x += pb * s;
     }
   }
   const ZMIN = 0.74;
   const VW = () => W / zoom;
   function limits() { return [Math.max(20, cam + VW() * 0.25), Math.min(AW - 20, cam + VW() * 0.75)]; }
   function updateCam(dt) {
-    if (game.phase === 'fatality') { zoom = 1; camDY = 0; return; }
+    if (game.phase === 'fatality') {
+      // 1.11: a fatality can zoom the camera in on a point (api.zoom(z, x, y)); otherwise the shot stays wide
+      if (game.fz) { const f = game.fz, u = Math.min(1, dt * 3); zoom += (f.z - zoom) * u; camDY += ((f.y != null ? (FLOOR - f.y) * (zoom - 1) * 0.9 : 0) - camDY) * u; cam += (clamp(f.x - VW() / 2, 0, AW - VW()) - cam) * u; }
+      else { zoom = 1; camDY = 0; }
+      return;
+    }
     const w = game.winner;
     if (w && w.state === 'win' && ['roundend', 'matchend', 'fatalend'].includes(game.phase)) {
       const topW = w.y - hurtH(w) * 1.32, zt = clamp((FLOOR + 14 - 72) / Math.max(1, FLOOR - topW), 0.8, 1.18);
@@ -1371,6 +1484,8 @@
     if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 18);
     if (game.flash > 0) game.flash -= dt;
     if (game.toasty > 0) game.toasty -= dt;
+    for (const p of game.pops) p.t += dt;
+    game.pops = game.pops.filter(p => p.t < p.life);
     for (const b of game.banners) b.t += dt;
     game.banners = game.banners.filter(b => b.t < b.life);
     for (const b of game.bubbles) b.t += dt;
@@ -1392,10 +1507,11 @@
       if (game.timer <= 0) { game.timer = 0; timeUp(); }
     }
     if (ph === 'finish' && game.pt > 6) {
+      popin(game.winner === p1 ? 'missedFatality' : 'cpuMissedFatality', 0.8);   // the moment passed
       const v = game.loser; v.finishing = false; v.dead = true; launch(v, -v.face * 60, -120); game.phase = 'matchend'; game.pt = 0; winText(game.winner);
     }
     if (ph === 'fatality') {
-      if (game.script) { game.script.update(dt); if (game.script.done) { game.script = null; afterFatality(); } }
+      if (game.script) { game.script.update(dt); if (game.script.done) { const sc = game.script; game.script = null; afterFatality(sc.call); } }
     }
     if (ph === 'tag' && game.pt > 1.5) tagIn();
     if (ph === 'roundend' && game.pt > 3.6) { game.round++; startRound(); return; }
@@ -1404,7 +1520,8 @@
     if (['fight', 'finish', 'finishwait'].includes(game.phase)) {
       const can = game.phase !== 'finishwait' || true;
       let c1 = { tok, P: game.time - p1.bufP < 0.14, K: game.time - p1.bufK < 0.14, B: btn.B };
-      if (window.MK_P1AI) { if (!p1.cpu) p1.cpu = { t: 0.5, walk: 0, lvl: 0.6, blockT: 0, fatalT: 0 }; c1 = ai(p1, p2, dt); }
+      if (game.demo) c1 = ai(p1, p2, dt);
+      else if (window.MK_P1AI) { if (!p1.cpu) p1.cpu = { t: 0.5, walk: 0, lvl: 0.6, blockT: 0, fatalT: 0 }; c1 = ai(p1, p2, dt); }
       if (can && !p1.finishing && !(game.phase === 'finish' && game.loser === p1)) {
         const before = p1.state;
         act(p1, p2, c1);
@@ -1432,26 +1549,29 @@
     v.hp = 0; ko(v, a);
     if (v.finishing) { v.state = 'idle'; }
   }
-  function afterFatality() {
+  // 1.10: a script can set s.call to show its own wording in place of FATALITY (the announcer still says FATALITY)
+  function afterFatality(call) {
     const w = game.winner;
     game.phase = 'fatalend'; game.pt = 0;
-    if (game.loser.bossDie) { winText(w); setWin(w); return; }
+    if (w === p2) popin('cpuFatality', 3.2);
+    if (game.loser.bossDie) { winText(w); setWin(w); if (call) after(1.3, () => { banner(call, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }); say(spoken(call).replace(/"/g, '')); }); return; }
     setWin(w); w.scriptPose = null;
     // the announcer calls the winner, then FATALITY, then FLAWLESS VICTORY if the winner took no damage
-    const flawless = w.dmgTaken <= 0;
+    const flawless = isFlawless(w);
     banner(w.def.name + ' ' + CALL.wins, { size: 24, fill: 'gold', life: 4.8, y: 40, hold: 0.8, dock: { y: 30, size: 15 } });
-    after(1.3, () => banner(CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
+    after(1.3, () => banner(call || CALL.fatality, { size: 32, fill: 'blood', life: 3.6, y: 56, drip: 1, blood: 1, hold: 1.1, dock: { y: 50, size: 19 } }));
     if (flawless) after(2.7, () => banner(CALL.flawless, { size: 12, fill: 'fire', y: 74, life: 2.4 }));
-    const lines = [spokenName(w.def) + ' ' + spoken(CALL.wins), spoken(CALL.fatality)];
+    const lines = [spokenName(w.def) + ' ' + spoken(CALL.wins), spoken(call || CALL.fatality).replace(/"/g, '')];   // 1.11: the announcer says a script's own call too
     if (flawless) lines.push(spoken(CALL.flawless));
     SFX.sayAll(lines);
   }
   function endMatch() {
+    if (game.demo) { endDemo(); return; }
     const won = game.winner === p1;
     if (mode === 'single') { screen = 'result'; game.pt = 0; SFX.music('menu'); return; }
     if (won) {
       ladder.rung++;
-      if (ladder.rung >= ladder.opps.length) { screen = 'ending'; game.pt = 0; SFX.music('menu'); return; }
+      if (ladder.rung >= ladder.opps.length) { screen = 'ending'; game.pt = 0; SFX.music(G.endingTune ? 'ending' : 'menu'); return; }
       screen = 'ladder'; game.pt = 0; ladder.t0 = null; SFX.music('menu');
     } else { screen = 'continue'; game.pt = 0; SFX.music('menu'); }
   }
@@ -1572,6 +1692,9 @@
     for (const p of projs) drawProj(g, p);
     FX.drawProps(g, 'front');
     FX.drawParts(g);
+    g.restore(); g.save();
+    if (STAGES.fore) STAGES.fore(g, stage.id, game.time, { cam, W, H, hype: game.phase === 'fatality' || game.phase === 'fatalend' ? 1 : game.hype || 0, phase: game.phase });
+    g.translate(0, FLOOR * (1 - zoom) + camDY); g.scale(zoom, zoom); g.translate(-cam, 0);
     for (const b of game.bubbles) { const a = Math.min(1, (b.life - b.t) * 3); g.globalAlpha = a; TXT.draw(g, b.str, b.x, b.y - b.t * 8, { size: b.size, align: 'center', fill: b.fill || 'white' }); g.globalAlpha = 1; }
     g.restore();
   }
@@ -1606,12 +1729,36 @@
       const td = ROSTER.ALL[G.toasty.fighter]; if (td) R.drawHeadAt(ctx, { def: td, d: td.dk }, x, y + 34, -0.2, 1.4, { t: game.time });
       TXT.draw(ctx, G.toasty.text, x - 30, y + 10, { size: 12, align: 'right', fill: 'purple' });
     }
+    drawPops();
+    if (game.demo && Math.sin(game.time * 4) > -0.2) TXT.draw(ctx, 'DEMO  TAP TO PLAY', W / 2, H - 22, { size: 12, align: 'center', fill: 'gold' });
     if (game.phase === 'finish') { const left = Math.max(0, 6 - game.pt); if (left < 3) TXT.draw(ctx, String(Math.ceil(left)), W / 2, 100, { size: 18, align: 'center', fill: 'red' }); }
   }
+  // 1.11: pop-in cameos. A head slides in from the right with its line (like the toasty), or with roll: true
+  // the whole fighter rolls in from the left along the bottom of the screen and stops
+  function drawPops() {
+    for (const p of game.pops) {
+      const P0 = p.P, L = p.life, u = p.t < 0.3 ? ease(p.t / 0.3) : p.t > L - 0.3 ? ease((L - p.t) / 0.3) : 1;
+      const def = P0.fighter && ROSTER.ALL[P0.fighter];
+      if (P0.roll && def) {
+        const x = -60 + 130 * u, y = H - 6;
+        R.digi(ctx, x, y, gg => { gg.save(); gg.translate(x, y); gg.scale(0.62, 0.62); gg.translate(-x, -y); const fk = { def, d: def.dk, x, y, face: 1, t: game.time, st: {} }; R.draw(gg, fk, def.chair ? chairPose(fk, PS.stance(game.time)) : PS.stance(game.time)); gg.restore(); }, { box: [60, 10, 160, 200] });
+        TXT.draw(ctx, P0.text, x + 36, H - 112, { size: P0.size || 16, align: 'left', fill: P0.fill || 'gold' });
+      } else if (!def && !P0.head) {
+        // just the word, slammed across the middle of the screen
+        const sc = p.t < 0.15 ? 1.6 - p.t * 4 : 1;
+        ctx.globalAlpha = clamp(u, 0, 1); TXT.draw(ctx, P0.text, W / 2, 96 - (P0.size || 30) * sc / 2, { size: Math.round((P0.size || 30) * sc), align: 'center', fill: P0.fill || 'fire' }); ctx.globalAlpha = 1;
+      } else {
+        const x = W - 46 * u + 8, y = 26;
+        if (P0.head) { ctx.save(); ctx.translate(x, y + 34); ctx.rotate(-0.2); ctx.scale(1.4, 1.4); P0.head(ctx, { t: game.time }); ctx.restore(); }
+        else if (def) R.drawHeadAt(ctx, { def, d: def.dk }, x, y + 34, -0.2, 1.4, { t: game.time });
+        TXT.draw(ctx, P0.text, x - 30, y + 10, { size: P0.size || 12, align: 'right', fill: P0.fill || 'purple' });
+      }
+    }
+  }
   function renderPlay() {
-    elControls.classList.toggle('on', !paused && game.phase !== 'fatality');
+    elControls.classList.toggle('on', !paused && game.phase !== 'fatality' && !game.demo);
     // the pause button hides while paused: the pause menu has its own RESUME
-    elPause.classList.toggle('on', !paused);
+    elPause.classList.toggle('on', !paused && !game.demo);
     if (elPause.textContent !== 'II PAUSE') elPause.textContent = 'II PAUSE';
     drawWorld();
     grit();
@@ -1659,6 +1806,15 @@
     g.fillStyle = '#9a000c'; for (let i = 0; i < 4; i++) g.fillRect(-6 + i * 5, r * 0.55, 2, 4 + ((t * 6 + i * 3) % 8));
     g.restore();
   }
+  let titleT = 0;
+  // 1.11: demo mode: two random fighters, CPU vs CPU, in a random arena. Any tap or key goes back to the title.
+  function startDemo() {
+    titleT = 0; const F = ROSTER.FIGHTERS, a = (Math.random() * F.length) | 0; let b = a; while (b === a) b = (Math.random() * F.length) | 0;
+    game.demo = true; mode = 'demo'; ladder.pick = a; ladder.opps = [F[b]]; ladder.meta = [{}];
+    const rot = STAGES.ROTATION; ladder.stages = [rot[(Math.random() * rot.length) | 0]]; ladder.rung = 0;
+    startMatch(); p1.cpu = { t: 0.5, walk: 0, lvl: 0.55, blockT: 0, fatalT: 0 }; p2.cpu.lvl = 0.55;
+  }
+  function endDemo() { game.demo = false; titleT = 0; LATER.length = 0; FX.reset(); screen = 'title'; SFX.music('menu'); }
   function renderTitle() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
@@ -1683,9 +1839,16 @@
       if (G.subtitle) TXT.draw(ctx, G.subtitle, W / 2, 180, { size: 10, align: 'center', fill: 'purple' });
     }
     // GAME.selectStart, optional: the fighter id the fighter screen highlights every time it opens from the title
-    const go = m => () => { mode = m; if (G.selectStart) { const k = ROSTER.FIGHTERS.findIndex(d => d.id === G.selectStart); if (k >= 0) sel.i = k; } SFX.gong(); SFX.music('menu'); screen = 'select'; say(spoken(CALL.choose || 'choose your fighter')); };
+    const go = m => () => { mode = m; ladder.keep = 0; if (G.selectStart) { const k = ROSTER.FIGHTERS.findIndex(d => d.id === G.selectStart); if (k >= 0) sel.i = k; } SFX.gong(); SFX.music('menu'); screen = 'select'; say(spoken(CALL.choose || 'choose your fighter')); };
     uiButton('SINGLE MATCH', W / 2 - 152, 196, 144, 28, go('single'), 'gold', 15);
     uiButton('ARCADE LADDER', W / 2 + 8, 196, 144, 28, go('ladder'), 'fire', 15);
+    // 1.11: the difficulty, saved between visits
+    // the difficulty button, bottom right, with a small DIFFICULTY label over it
+    if (G.difficulty) { TXT.draw(ctx, 'DIFFICULTY', W - 37, H - 40, { size: 9, align: 'center', fill: 'gold' });
+      uiButton(DIFF[diff].name, W - 70, H - 25, 66, 21, () => { diff = (diff + 1) % DIFF.length; store.set('difficulty', diff); SFX.blip(); titleT = 0; }, 'gold', 11); }
+    // 1.11: left alone on the title screen, the game plays a CPU vs CPU demo fight
+    titleT += 1 / 60;
+    if (G.demo && titleT > G.demo) startDemo();
     // 1.9.3: GAME.about, optional: an ABOUT button in the corner opens a page of the game maker's own words
     if (G.about) uiButton('ABOUT', 4, H - 25, 52, 21, () => { SFX.gong(); screen = 'about'; }, 'gold', 11);
     grit();
@@ -1721,6 +1884,8 @@
     const bw = Math.max(...L.ops.map(o => o.x + (o.w || 0))), bx = (W - bw) / 2, by = top + Math.max(0, (maxH - (L.h - L.size * 0.35)) / 2);
     for (const o of L.ops) TXT.draw(g, o.s, bx + o.x, by + o.y, { size: L.size, fill: o.em ? 'gold' : 'white', italic: false });
     uiButton('BACK', 4, H - 25, 52, 21, () => { screen = 'title'; }, 'gold', 11);
+    // 1.12.6: GAME.about.link = { label, url }: a button at the bottom that opens the link in a new tab
+    if (A.link) { const lw = Math.max(120, TXT.width(g, A.link.label, 11) + 24); uiButton(A.link.label, (W - lw) / 2, H - 25, lw, 21, () => { SFX.blip(); window.open(A.link.url, '_blank', 'noopener'); }, 'fire', 11); }
     grit();
   }
   // portraits are kept as small pictures: the highlighted one is repainted every frame, the rest every third
@@ -1805,7 +1970,7 @@
     bgDark(); ui = [];
     // single match goes on to choosing the opponent, so its button says NEXT
     pickScreen('CHOOSE YOUR FIGHTER', ROSTER.FIGHTERS, sel.i, i => { if (sel.i === i) confirmPick(); else { sel.i = i; SFX.select(); } },
-      ['MOVES', () => { screen = 'moves'; movesBack = 'select'; SFX.blip(); }], [mode === 'single' ? 'NEXT' : 'FIGHT', confirmPick], () => { screen = 'title'; SFX.blip(); });
+      ['MOVES', () => { screen = 'moves'; movesBack = 'select'; SFX.blip(); }], [mode === 'single' ? 'NEXT' : 'FIGHT', confirmPick], () => { SFX.blip(); if (ladder.keep) { ladder.keep = 0; screen = 'ladder'; ladder.t0 = null; } else screen = 'title'; });   // 1.12.4: mid-climb, BACK returns to the ladder as it was
     grit();
   }
   function wrapLines(g, str, size, maxW) {
@@ -1828,11 +1993,15 @@
   function confirmPick() {
     SFX.gong(); ladder.pick = sel.i; say(spokenName(ROSTER.FIGHTERS[sel.i]));
     if (mode === 'single') { screen = 'opp'; return; }
-    newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
+    const keep = ladder.keep; newLadder(); screen = 'ladder'; game.pt = 0; ladder.t0 = null;
+    // 1.12.4 ladderKeep: a fighter changed partway up gets their own ladder, picked up at the same step
+    if (keep) { ladder.rung = Math.min(keep, ladder.opps.length - 1); ladder.scanned = true; ladder.keep = 0; }
   }
   // ---------- single match: pick the opponent, then the arena ----------
-  const OPPS = () => ROSTER.FIGHTERS.concat(ROSTER.BOSSES.filter(b => !b.ladderOnly));
-  const ARENAS = () => STAGES.SINGLE;
+  // 1.10: ROSTER.EXTRAS are opponents for single match only (a practice dummy), never playable or on the ladder
+  const OPPS = () => ROSTER.FIGHTERS.concat(ROSTER.EXTRAS || [], ROSTER.BOSSES.filter(b => !b.ladderOnly));
+  // 1.10: arenas with pairs are only offered for their matchups
+  const ARENAS = () => { const me = ROSTER.FIGHTERS[sel.i], op = OPPS()[sel.o]; return STAGES.SINGLE.filter(id => !STAGES.forPair || !me || !op || STAGES.forPair(id, me.id, op.id)); };
   function renderOpp() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
@@ -1844,7 +2013,7 @@
   function renderArena() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     bgDark(); ui = [];
-    const g = ctx, list = ARENAS(), id = list[sel.s], st = STAGES.get(id);
+    const g = ctx, list = ARENAS(); if (sel.s >= list.length) sel.s = 0; const id = list[sel.s], st = STAGES.get(id);
     TXT.draw(g, 'CHOOSE THE ARENA', W / 2, 6, { size: 20, align: 'center', fill: 'gold' });
     const bh = 136, bw = Math.min(W - 120, bh / 0.42), bx = (W - bw) / 2, by = 34;
     g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
@@ -1894,15 +2063,18 @@
       ['KICK while knocked down', def.chair ? 'KIP-UP CHAIR SPIN' : 'KIP-UP SPIN KICK', 2],
       ...def.specials.map(sp => [sp.label, sp.name, 1]),
       ...def.fatalList.map(fs => ['FINISH: ' + fs.label, 'FATALITY: ' + fs.name, 1]),
+      // 1.11: matchup fatalities are secrets: listed by opponent, revealed once the player has done one
+      ...(def.vsFatals || []).map(fs => { const who = [...new Set([].concat(fs.vs).map(id => ROSTER.ALL[id] ? ROSTER.ALL[id].short || ROSTER.ALL[id].name : id))].join(' / ');
+        return found.has(fs.id) ? ['FINISH vs ' + who + ': ' + fs.label, 'SECRET: ' + fs.name, 1] : ['FINISH vs ' + who + ': ???', 'SECRET FATALITY', 3]; }),
       pits.length ? ['FINISH: DOWN + PUNCH', 'STAGE FATALITY at ' + (pits.length > 1 ? pits.slice(0, -1).join(', ') + ' or ' + pits[pits.length - 1] : pits[0]), 1] : null,
     ].filter(Boolean);
-    const rh = Math.min(12.5, 188 / rows.length);
+    const rh = Math.min(12.5, 192 / rows.length);
     rows.forEach((r, i) => {
       const y = 30 + i * rh, hl = r[2];
       // shrink a line until it fits its half of the screen
       const fit = str => { let z = 9; while (z > 6 && TXT.width(g, str, z) > W / 2 - 12) z -= 0.5; return z; };
-      TXT.draw(g, r[0], W / 2 - 6, y, { size: fit(r[0]), align: 'right', fill: hl === 1 ? 'fire' : hl === 2 ? 'green' : 'white', italic: false });
-      TXT.draw(g, r[1], W / 2 + 6, y, { size: fit(r[1]), align: 'left', fill: hl === 1 ? 'gold' : hl === 2 ? 'green' : '#c8c8d0', italic: false });
+      TXT.draw(g, r[0], W / 2 - 6, y, { size: fit(r[0]), align: 'right', fill: hl === 1 ? 'fire' : hl === 2 ? 'green' : hl === 3 ? 'purple' : 'white', italic: false });
+      TXT.draw(g, r[1], W / 2 + 6, y, { size: fit(r[1]), align: 'left', fill: hl === 1 ? 'gold' : hl === 2 ? 'green' : hl === 3 ? 'purple' : '#c8c8d0', italic: false });
     });
     uiButton('BACK', W - 70, H - 26, 62, 22, () => { screen = movesBack; if (movesBack === 'play') paused = true; SFX.blip(); }, 'gold', 13);
   }
@@ -1913,7 +2085,9 @@
     const g = ctx, t = game.time, pt = (performance.now() - ladder.t0) / 1000, n = ladder.opps.length, r = ladder.rung;
     // the tower: one big step per opponent, the final boss on top. The first time it is shown the
     // camera scans it top to bottom; after each win your marker climbs one step.
-    const SH = 54, TW = 118, tx = W - TW - 8, top = 8, bot = H - 8;
+    // 1.12.3: ladderScale (bigger tower) and ladderShift (px leftward) for the tower; defaults keep the old layout
+    const SC = G.ladderScale || 1, SHIFT = G.ladderShift || 0;
+    const SH = 54, TW = 118, tx = (W - SHIFT) / SC - TW - 8, top = 8 / SC, bot = (H - 8) / SC;
     const SCAN = 3.6, scanning = !ladder.scanned && r === 0;
     const topCam = n - (bot - top) / SH + 0.2, rest = Math.min(r - 0.4, topCam);
     let camI = rest, mk = r;
@@ -1926,7 +2100,7 @@
       camI = lerp(Math.min(r - 1.4, topCam), rest, u); mk = lerp(r - 1, r, u);
     }
     const sy = i => bot - SH - (i - camI) * SH;
-    g.save(); g.beginPath(); g.rect(tx - 22, top, TW + 30, bot - top); g.clip();
+    g.save(); g.scale(SC, SC); g.beginPath(); g.rect(tx - 22, top, TW + 30, bot - top); g.clip();
     g.fillStyle = '#0a0406'; g.fillRect(tx - 4, top, TW + 8, bot - top);
     for (let i = -1; i < n; i++) {
       const y = sy(i); if (y > bot || y + SH < top) continue;
@@ -1953,10 +2127,11 @@
     }
     const fade = g.createLinearGradient(0, top, 0, top + 18); fade.addColorStop(0, 'rgba(0,0,0,0.9)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(tx - 22, top, TW + 30, 18);
     g.restore();
-    const cx = Math.round((tx - 20) / 2);
+    const cx = Math.round((tx * SC - 20 * SC) / 2);
     if (scanning && pt < SCAN - 0.4) {
-      TXT.draw(g, 'YOUR DESTINY', cx, 70, { size: 28, align: 'center', fill: 'gold' });
-      TXT.draw(g, n + ' FIGHTS' + (G.ladderGoal ? ' TO ' + G.ladderGoal : ''), cx, 112, { size: 12, align: 'center', fill: 'white', italic: false });
+      if (G.ladderTitle) { const tl = G.ladderTitle.split('\n'); tl.forEach((l, i) => TXT.draw(g, l, cx, 58 + i * 30, { size: 24, align: 'center', fill: 'gold' })); }
+      else TXT.draw(g, 'YOUR DESTINY', cx, 70, { size: 28, align: 'center', fill: 'gold' });
+      TXT.draw(g, n + ' FIGHTS' + (G.ladderGoal ? ' TO ' + G.ladderGoal : ''), cx, G.ladderTitle ? 58 + G.ladderTitle.split('\n').length * 30 + 10 : 112, { size: 12, align: 'center', fill: 'white', italic: false });
       ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { ladder.scanned = true; ladder.t0 = performance.now() - SCAN * 1000; } });
       ladderBack(); grit(); return;
     }
@@ -1970,13 +2145,14 @@
     TXT.draw(g, 'VS', cx, 110, { size: 30, align: 'center', fill: 'fire' });
     TXT.draw(g, 'BATTLE ' + (r + 1) + ' OF ' + n, cx, 30, { size: 14, align: 'center', fill: 'white' });
     TXT.draw(g, STAGES.name(ladder.stages[r]), cx, 48, { size: 11, align: 'center', fill: 'purple' });
-    if (op.boss) bio(g, op.bio, cx, 199, tx - 30, 2);
+    if (op.boss) bio(g, op.bio, cx, 199, tx * SC - 30, 2);
     if (Math.sin(t * 5) > -0.3) TXT.draw(g, 'TAP TO FIGHT', cx, op.boss ? 222 : 218, { size: 13, align: 'center', fill: 'white' });
     ui.push({ x: 0, y: 0, w: W, h: H, fn: () => { SFX.gong(); startMatch(); } });
     ladderBack(); grit();
   }
   // before the first fight BACK returns to fighter select; partway up the tower it quits to the title
-  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); screen = ladder.rung === 0 ? 'select' : 'title'; }, 'gold', 11); }
+  // 1.12.4 ladderKeep: BACK always goes to fighter select and the climb is kept for whoever is picked next
+  function ladderBack() { uiButton('BACK', 6, H - 26, 56, 20, () => { SFX.blip(); SFX.music('menu'); if (G.ladderKeep) { ladder.keep = ladder.rung; screen = 'select'; } else screen = ladder.rung === 0 ? 'select' : 'title'; }, 'gold', 11); }
   function renderContinue() {
     elControls.classList.remove('on'); elPause.classList.remove('on');
     drawWorld(); grit(); ui = [];
@@ -2023,13 +2199,15 @@
     uiButton('QUIT', bx, 172, 120, 26, () => { paused = false; screen = 'title'; FX.reset(); SFX.blip(); SFX.music('menu'); });
   }
   function uiTap(x, y) {
+    if (game.demo && screen === 'play') { endDemo(); return; }
+    titleT = 0;
     const r = cv.getBoundingClientRect(), cx = (x - r.left) / r.width * W, cy = (y - r.top) / r.height * H;
     if (uiPress) return;
     for (let i = ui.length - 1; i >= 0; i--) { const b = ui[i]; if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) {
       if (b.btn) { uiPress = b; SFX.blip(); setTimeout(() => { const p = uiPress; uiPress = null; if (p) { ui = []; p.fn(); } }, 130); return; }
       ui = []; b.fn(); return; } }
   }
-  function uiKey() { if (ui.length) { const b = ui[ui.length - 1]; ui = []; b.fn(); } }
+  function uiKey() { titleT = 0; if (game.demo && screen === 'play') { endDemo(); return; } if (ui.length) { const b = ui[ui.length - 1]; ui = []; b.fn(); } }
 
   function render() {
     R.digi.frame++;
@@ -2082,6 +2260,6 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
   window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, PS, MV,
-    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs };
+    set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; } };
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();

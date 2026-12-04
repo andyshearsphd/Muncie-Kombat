@@ -161,7 +161,7 @@ const STAGES = (() => {
   }
 
   // ---------- registry: filled in by the game with STAGES.define() ----------
-  let DEFS = {}, FALLBACK = null, liveFn = null, belowFn = null;
+  let DEFS = {}, FALLBACK = null, liveFn = null, belowFn = null, foreFn = null;
   const cache = {};
   function get(id) {
     if (!DEFS[id]) id = FALLBACK;
@@ -173,22 +173,29 @@ const STAGES = (() => {
     return (cache[id] = { id, name: DEFS[id].name, pit: DEFS[id].pit || false, back, front, bxOff: -206 });
   }
   function name(id) { return (DEFS[id] || DEFS[FALLBACK]).name; }
+  // 1.10: an arena's own fight music (index into GAME.tunes), or null
+  function tune(id) { const d = DEFS[id]; return d && d.tune != null ? d.tune : null; }
+  // 1.10: an arena with pairs: [[a, b], ...] is only for those matchups (fighter ids, either way round)
+  function forPair(id, a, b) { const d = DEFS[id]; if (!d || !d.pairs) return true; return d.pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a)); }
+  function pairArenas(a, b) { return Object.keys(DEFS).filter(id => DEFS[id].pairs && forPair(id, a, b)); }
   // arenas with a stage fatality (uppercut the loser off the edge), for the moves screen
   function pits() { return Object.keys(DEFS).filter(id => DEFS[id].pit && !DEFS[id].bossOnly); }
   // animated bits drawn each frame on top of the far layer (back-layer coords)
   function live(g, id, t, info) { if (liveFn) liveFn(g, id, t, info || {}); }
+  // 1.12.1: fore(g, id, t, info: { cam, W, H, hype }): drawn in screen space over the fighters (a crowd in the foreground)
+  function fore(g, id, t, info) { if (foreFn) foreFn(g, id, t, info || {}); }
   // the view from below for a stage fatality
   function drawBelow(g, W, t, kind) { if (belowFn) belowFn(g, W, t, kind); }
 
   const api = {
-    AW: AWX, H, FLOOR, get, name, live, drawBelow, pits,
+    AW: AWX, H, FLOOR, get, name, tune, forPair, pairArenas, live, fore, drawBelow, pits,
     ROTATION: [],   // arenas the ladder deals out to regular opponents
     SINGLE: [],     // arenas offered in single match
     kit: { R, PI, H, FLOOR, AWX, BW, CX, FY, VY, rand, rr, mk, shade, setSeed: v => { seed = v; }, vg, hgf, glow, shadowRect, speckle, grime, wall, bricks, stucco, stones, win, moon, stars, clouds, fog, treeline, tree, lamp, flag, vignette, pfloor, digitize },
-    // o: { defs: { id: { name, draw(B, F), pit } }, fallback, rotation: [ids], single: [ids], live(g, id, t, info: { hype }), drawBelow(g, W, t, kind), extra: {} }
+    // o: { defs: { id: { name, draw(B, F), pit, tune, pairs } }, fallback, rotation: [ids], single: [ids], live(g, id, t, info: { hype }), drawBelow(g, W, t, kind), extra: {} }
     define(o) {
       DEFS = o.defs; FALLBACK = o.fallback || Object.keys(DEFS)[0];
-      liveFn = o.live || null; belowFn = o.drawBelow || null;
+      liveFn = o.live || null; belowFn = o.drawBelow || null; foreFn = o.fore || null;
       api.ROTATION = o.rotation || Object.keys(DEFS); api.SINGLE = o.single || api.ROTATION;
       if (o.extra) Object.assign(api, o.extra);
       for (const k in cache) delete cache[k];

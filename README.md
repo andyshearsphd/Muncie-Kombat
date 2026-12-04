@@ -152,7 +152,7 @@ The Tillotson Overpass stage fatality:
 
 Plain JavaScript and the HTML canvas, with no build step and no libraries. Every fighter, arena, sound and piece of music is drawn or synthesized in code at runtime. The one exception is the announcer: a robot voice recorded ahead of time into `voice/` (the same voice as POTUS Kombat). Open `index.html` from any static web server to run it locally.
 
-Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine (its version is in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. Muncie Kombat's own content lives in `js/`:
+Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine, currently 1.12.6 (the version is always in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. Muncie Kombat uses none of the opt-in options added for POTUS Kombat in 1.10 through 1.12, so it plays as before apart from the engine's fixes. Muncie Kombat's own content lives in `js/`:
 
 | File | What it is |
 | --- | --- |

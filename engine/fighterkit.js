@@ -167,9 +167,14 @@ const KIT = (() => {
     const list = f.fatals || [f.fatal, f.alt].filter(Boolean);
     return list.slice(0, 3).map((x, i) => Object.assign({ slot: i + 1 }, FSLOTS[i], x));
   }
+  // 1.11: matchup fatalities, vsFatals: [{ vs: id or [ids], id, name }], all on DOWN, UP + PUNCH, only against that opponent
+  const VSLOT = { motion: ['D', 'U'], btn: 'P', label: 'DOWN, UP + PUNCH' };
+  const vsFatals = f => (f.vsFatals || []).map(x => Object.assign({}, VSLOT, x));
+  // o.extras (1.10): opponents for single match only, like a practice dummy; never playable or on the ladder
+  // o.hidden (1.11): fighters that are never listed anywhere, only reached another way (a turncoat's other side)
   function roster(FIGHTERS, BOSSES, o = {}) {
-    const ALL = {}, FRONT = o.front || {}, PORT = o.portrait || {};
-    for (const f of FIGHTERS.concat(BOSSES)) {
+    const ALL = {}, FRONT = o.front || {}, PORT = o.portrait || {}, EXTRAS = o.extras || [], HIDDEN = o.hidden || [];
+    for (const f of FIGHTERS.concat(EXTRAS, BOSSES, HIDDEN)) {
       ALL[f.id] = f; f.front = FRONT[f.id] || null;
       if (!f.portrait && PORT[f.id]) f.portrait = PORT[f.id];
       const k = f.k * 1.14, d = {};
@@ -178,10 +183,11 @@ const KIT = (() => {
       f.dk = d;
       f.specials = specials(f);
       f.fatalList = fatalities(f);
+      f.vsFatals = vsFatals(f);
       if (!f.fatal && f.fatalList[0]) f.fatal = f.fatalList[0];
       if (!f.proj && f.sp1 && f.sp1.kind === 'proj') f.proj = f.sp1.proj;
     }
-    return { FIGHTERS, BOSSES, ALL, eye };
+    return { FIGHTERS, BOSSES, EXTRAS, ALL, eye };
   }
   return { R, PI, sh, roster, HUMAN, dims, lit, fillLit, strokes, fringe, curls, eye, brow, humanHead, faceShape, eyesF, humanFront, vNeck, belt, bellyPatch, frontTail };
 })();
