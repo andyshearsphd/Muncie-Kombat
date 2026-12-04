@@ -1,0 +1,41 @@
+# Muncie Kombat: notes for Claude
+
+Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone game in plain JavaScript and canvas, served by GitHub Pages from `main` (https://andyshearsphd.github.io/Muncie-Kombat/). Andy designs, Claude codes. The work happens in the claude.ai project "Kombat", alongside POTUS Kombat and the shared engine.
+
+## Working with Andy
+
+- Wait for Andy's go before coding. Design first: pitch options (tap choices work well on his phone), agree, then build. A direct request to change or fix something counts as the go for that change.
+- No em-dashes anywhere: code comments, commit messages, README, in-game text and replies.
+- Never guess. If something can't be confirmed (a fact, how something sounds, how it plays on a real phone), say so.
+- Commit and push straight to `main`; Pages deploys from it.
+- Keep `README.md` up to date with every change that touches what's in the game.
+- Finish with a short plain-language summary of what changed in play, what was tested and what wasn't.
+
+## Layout
+
+- `js/fighters.js` roster, `js/stages.js` arenas, `js/fatalities.js` fatalities and boss deaths, `js/config.js` settings, titles and victory poses.
+- `engine/` is a pinned copy of Kombat Engine (version in `engine/VERSION`). Never edit it here. Change the engine in `andyshearsphd/kombat-engine`, then copy a release in with that repo's `tools/sync.sh <path to this repo>`, test, commit, and update the engine README's "Games on this engine" table.
+- `voice/` holds the announcer clips (`manifest.json` plus one .mp3 per phrase slug). `tools/make_voice.py` needs espeak-ng and ffmpeg and rebuilds every clip, so after a name change rebuild in a scratch copy and bring over only the changed clips and manifest entries, leaving the rest byte for byte.
+
+## Every change
+
+- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `196.x`) so phones fetch the new files.
+- Run `node --check` on edited JS files.
+
+## Testing
+
+- Serve the repo (`python3 -m http.server`) and use Playwright Chromium at 844x390 (phone landscape). Watch for page errors.
+- `?auto&p=<index>&o=<opponent id>&s=<arena id>` jumps into a fight. `p` indexes `ROSTER.FIGHTERS`, which is sorted by name.
+- Set before load: `window.MK_P1AI = 1` (computer plays you), `window.MK_NOAI = 1` (opponent stands still), `window.MK_SPEED = n` (fast forward).
+- To watch a fatality: P1AI against a NOAI opponent; wrap `FATAL.start` after load to note when it begins and drop `MK_SPEED` to 1, then screenshot at script times. The computer sometimes skips its finisher, so retry.
+- Real-phone play can't be checked from here; say so.
+
+## Standing design decisions
+
+- One player against the computer (arcade ladder and single match). No two-player mode.
+- Blood always on. The computer always performs a fatality when it wins.
+- Engine options turned on (`js/config.js`): `difficulty`, `demo: 20`, `spacing: 1.0`, `ladderKeep`, `wordsAtFighter`, `flawlessFull`. Others stay off unless Andy picks them.
+- Fatality camera push-ins (slow, dramatic) on eight highlights through `pushIn()` at the top of `js/fatalities.js`. More only when Andy asks.
+- Arenas are inspired by the matching Muncie Hippo Hole Patrol locations, redrawn in a dark MK style, not copied.
+- Becky's name is BEC/KY HA/CK (literally hacked). She is based on Rebecca Hackley (Pimihsaahkwa), a Myaamia woman of the 1820s; keep her portrayal culturally accurate.
+- The game is listed on the Purple Hippo Arcade (repo `andyshearsphd/Arcade`).
