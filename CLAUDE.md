@@ -19,7 +19,7 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 
 ## Every change
 
-- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `197.x`) so phones fetch the new files.
+- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `198.x`) so phones fetch the new files.
 - Run `node --check` on edited JS files.
 
 ## Testing
@@ -28,7 +28,7 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 - `?auto&p=<index>&o=<opponent id>&s=<arena id>` jumps into a fight. `p` indexes `ROSTER.FIGHTERS`, which is sorted by name.
 - Set before load: `window.MK_P1AI = 1` (computer plays you), `window.MK_NOAI = 1` (opponent stands still), `window.MK_SPEED = n` (fast forward).
 - To watch a fatality: P1AI against a NOAI opponent; wrap `FATAL.start` after load to note when it begins and drop `MK_SPEED` to 1, then screenshot at script times. The computer sometimes skips its finisher, so retry.
-- Real-phone play can't be checked from here; say so.
+- Real-phone play can't be checked from here; say so. Andy can open the game once with `?perf=1` for the engine's speed meter (frames per second, slowest frame, digitizer time, sound memory) and read the numbers off his phone; `?perf=0` turns it off.
 
 ## Standing design decisions
 

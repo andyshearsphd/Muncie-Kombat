@@ -154,7 +154,7 @@ The Tillotson Overpass stage fatality:
 
 Plain JavaScript and the HTML canvas, with no build step and no libraries. Every fighter, arena, sound and piece of music is drawn or synthesized in code at runtime. The one exception is the announcer: a robot voice recorded ahead of time into `voice/` (the same voice as POTUS Kombat). Open `index.html` from any static web server to run it locally.
 
-Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine, currently 1.13.0 (the version is always in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. From the engine's opt-in options, Muncie Kombat turns on the difficulty setting, the title-screen demo, firm body spacing with point-blank hits, the ladder BACK that keeps your climb, move words over the fighter's head, and full-health flawless wins (all in `js/config.js`). Eight fatalities also use the engine's fatality camera zoom for a slow push in on their big moment (Top Ten List, Pecking Order, Carved, Bone Yard, Timber, Lights Out, Too Long a Hug and Honorary Degree), through the `pushIn` helper at the top of `js/fatalities.js`. Muncie Kombat's own content lives in `js/`:
+Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsphd/kombat-engine). The `engine/` folder is a pinned copy of the engine, currently 1.14.0 (the version is always in `engine/VERSION`); don't edit it here, change the engine repo and copy the new release in. From the engine's opt-in options, Muncie Kombat turns on the difficulty setting, the title-screen demo, firm body spacing with point-blank hits, the ladder BACK that keeps your climb, move words over the fighter's head, and full-health flawless wins (all in `js/config.js`). Eight fatalities also use the engine's fatality camera zoom for a slow push in on their big moment (Top Ten List, Pecking Order, Carved, Bone Yard, Timber, Lights Out, Too Long a Hug and Honorary Degree), through the `pushIn` helper at the top of `js/fatalities.js`. Muncie Kombat's own content lives in `js/`:
 
 | File | What it is |
 | --- | --- |
@@ -163,6 +163,10 @@ Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsph
 | `js/fatalities.js` | Fatalities, stage fatalities and boss deaths |
 | `js/config.js` | Titles, the hippo emblem, the announcer and every victory pose |
 | `tools/make_voice.py` | Rebuilds the announcer clips in `voice/` (rerun after adding a fighter) |
+
+### Speed meter
+
+Open the game once with `?perf=1` (https://andyshearsphd.github.io/Muncie-Kombat/?perf=1) and a small line under the round timer shows frames per second, the slowest frame, how long each frame takes, the digitizer's share and the announcer's sound memory. It stays on for that phone until you open it with `?perf=0`.
 
 ## Credits
 
