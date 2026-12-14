@@ -1,6 +1,6 @@
 # Muncie Kombat
 
-A gory, over-the-top, early-90s style arcade fighting game set in Muncie, Indiana. Twenty Muncie fighters, four bosses, seventeen arenas, and a fatality for every one of them.
+A gory, over-the-top, early-90s style arcade fighting game set in Muncie, Indiana. Twenty Muncie fighters, five bosses, seventeen arenas, and a fatality for every one of them.
 
 **Play it:** https://andyshearsphd.github.io/Muncie-Kombat/
 
@@ -38,7 +38,7 @@ It then opens full screen like an app. On Android, use the browser menu and choo
 
 ## Modes
 
-- **Arcade Ladder:** pick a fighter and climb the tower. You fight every other fighter in random order on random arenas, then the four bosses: Ofc Tinkle at City Hall, Fruit Jar Golem at the Glass Works, Slum Lord at The Rental, and Devil Dan in City Hall. That is 23 fights. BACK on the ladder screen takes you to fighter select; pick someone new and you pick up at the same step.
+- **Arcade Ladder:** pick a fighter and climb the tower. You fight every other fighter in random order on random arenas, then the five bosses: Ofc Tinkle at City Hall, Fruit Jar Golem at the Glass Works, Wally World Karen at South Wally World, Slum Lord at The Rental, and Devil Dan in City Hall. That is 24 fights. BACK on the ladder screen takes you to fighter select; pick someone new and you pick up at the same step.
 - **Single Match:** pick your fighter, your opponent and the arena. Every boss, Devil Dan included, can be picked as the opponent.
 
 The **DIFFICULTY** button on the title screen switches between EASY, NORMAL and HARD and remembers your choice. Leave the title screen alone for 20 seconds and a computer-vs-computer demo fight starts; tap anywhere to go back.
@@ -121,7 +121,7 @@ There may be other secrets. Every fighter's moves are also listed on the MOVES s
 | The Bearcat | Fight Song | Bearcat Maul | Spirit Week |
 | Tim Bunyon | Log Toss | Log Roll | Timber |
 | TV Painter | Palette Knife | Thinner Splash | Happy Little Accident |
-| Wally World Karen | Expired Coupons | Finger Wag | Manager! |
+| Pizza Royal | Hot Pie Toss | Crown Boomerang | Tavern Cut |
 
 | Timber | Heartless | Playing Possum |
 | --- | --- | --- |
@@ -133,6 +133,7 @@ There may be other secrets. Every fighter's moves are also listed on the MOVES s
 | --- | --- | --- | --- |
 | Ofc Tinkle | Pepper Spray | Tackle | Use of Force |
 | Fruit Jar Golem | Glass Shards | Jar Slam | Canning Season |
+| Wally World Karen | Expired Coupons | Finger Wag | Manager! |
 | Slum Lord | Eviction Notice | Late Fee | Condemned |
 | Devil Dan | Hellfire | Hell Warp | Hellfire Pillar |
 
@@ -158,7 +159,7 @@ Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsph
 
 | File | What it is |
 | --- | --- |
-| `js/fighters.js` | The twenty fighters and four bosses |
+| `js/fighters.js` | The twenty fighters and five bosses |
 | `js/stages.js` | The arenas |
 | `js/fatalities.js` | Fatalities, stage fatalities and boss deaths |
 | `js/config.js` | Titles, the hippo emblem, the announcer and every victory pose |

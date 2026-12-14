@@ -122,6 +122,25 @@ window.GAME = {
   projectiles: {
     // Wally World Karen's expired coupons: three at once, fanned out
     coupons: { speed: 300, dmg: 4, w: 10, h: 7, spread: [-50, 0, 50], sfx: 'whoosh', draw(g, p, s, t) { g.rotate(Math.sin(t * 20) * 0.4); g.fillStyle = '#fff6c8'; g.fillRect(-7, -4, 14, 8); g.strokeStyle = '#2a2a2a'; g.setLineDash([1, 1]); g.lineWidth = 0.5; g.strokeRect(-7, -4, 14, 8); g.setLineDash([]); g.fillStyle = '#c81818'; g.font = '4px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('50¢ OFF', 0, 1.6); g.textAlign = 'left'; } },
+    // Pizza Royal's Hot Pie Toss: a scalding pie spun flat like a disc, steam trailing
+    pie: { speed: 330, dmg: 8, w: 13, h: 6, sfx: 'whoosh', hitSfx: 'splat', draw(g, p, s, t) {
+      g.scale(1, 0.42); g.rotate(t * 14 * s);
+      g.fillStyle = '#c88a3a'; g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f0c040'; g.beginPath(); g.arc(0, 0, 10.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(200,60,20,0.5)'; g.beginPath(); g.arc(0, 0, 10.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f6d060'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(Math.cos(i * 1.3) * 5, Math.sin(i * 1.3) * 5, 3, 2, i, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#a8161c'; for (const [x, y] of [[-5, -3], [4, -5], [6, 3], [-2, 5], [0, 0], [-7, 3]]) { g.beginPath(); g.arc(x, y, 1.9, 0, Math.PI * 2); g.fill(); }
+      if (Math.random() < 0.5) FX.puff(p.x - s * 8, p.y - 6, 'rgba(240,240,240,0.5)', 1, 1.2);
+    } },
+    // Pizza Royal's Crown Boomerang: the pan crown spins out and comes back; it is off his head while it flies
+    crown: { speed: 310, dmg: 7, w: 11, h: 7, boomerang: true, turn: 0.55, sfx: 'whoosh', hitSfx: 'clang', draw(g, p, s, t) {
+      const th = p.thrower || (p.thrower = p.o); if (th.st2) th.st2.crownOut = performance.now();
+      g.rotate(t * 22 * s); g.scale(1, 0.55);
+      g.fillStyle = '#6a6e78'; g.beginPath(); g.ellipse(0, 0, 11, 11, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#b8bcc4'; g.beginPath(); g.ellipse(0, 0, 9.4, 9.4, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d8dce4'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(Math.cos(a - 0.25) * 9, Math.sin(a - 0.25) * 9); g.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); g.lineTo(Math.cos(a + 0.25) * 9, Math.sin(a + 0.25) * 9); g.fill(); }
+      g.fillStyle = 'rgba(20,20,24,0.8)'; g.beginPath(); g.ellipse(0, 0, 6, 6, 0, 0, Math.PI * 2); g.fill();
+    } },
     // Bearcat's fight song: a stack of purple sound waves that stuns
     fightsong: { speed: 260, dmg: 7, w: 14, h: 24, fx: 'stun', sfx: 'horn', draw(g, p, s, t) { g.scale(s * 1.6, 1.6); for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(${210 - i * 30},150,255,${0.95 - i * 0.22})`; g.lineWidth = 3; g.beginPath(); g.arc(-i * 6, 0, 7 + i * 4 + Math.sin(t * 30) * 1.5, -1.0, 1.0); g.stroke(); } g.scale(s / 1.6, 1 / 1.6); g.fillStyle = '#f0e8ff'; g.font = '8px Anton, Impact, sans-serif'; g.fillText('♪', -3, -10 + Math.sin(t * 12) * 2); } },
     // Councilman Creep's business card: CALL ME scrawled on the back
@@ -158,6 +177,18 @@ window.GAME = {
         fx(f, t) { if (once(f, 'c1', t, 0.1) || once(f, 'c2', t, 0.8) || once(f, 'c3', t, 1.4)) SFX.chirp(); if (Math.random() < 0.05) { const c = fj(f, 'chest'); FX.gib('feather', c[0], c[1], rnd(-60, 60), rnd(-120, -40), { grav: 100, vr: 4, draw: g => R.oval(g, 0, 0, 4, 1.4, '#b0141c', 0, true) }); } } },
       turkey: { fp: t => ({ aL: [0.45, 0.1], aR: [0.45, 0.1], head: Math.sin(t * 6) * 0.2, squat: Math.abs(Math.sin(t * 5)) * 3, jaw: Math.sin(t * 9) > 0.5 ? 0.6 : 0 }),
         fx(f, t) { if (once(f, 'g1', t, 0.2) || once(f, 'g2', t, 1.2)) SFX.yelp(); } },
+      // pulls a square slice out of his cape and wolfs it down in three cheesy bites
+      pizza: { fp: t => t < 0.45 ? ({ aR: [0.3 + t * 2, 0.3], aL: [0.5, 0.4] }) : ({ aR: [0.45, -3.2], aL: [0.55, -1.3], head: 0.05, jaw: (t > 0.65 && t < 0.85) || (t > 1.25 && t < 1.45) || (t > 1.85 && t < 2.05) ? 1 : 0.15 + Math.abs(Math.sin(t * 14)) * 0.15 }),
+        fx(f, t) { if (once(f, 'b1', t, 0.7) || once(f, 'b2', t, 1.3) || once(f, 'b3', t, 1.9)) { SFX.chomp(); const h = fj(f, 'handR'); FX.gib('chunk', h[0], h[1], rnd(-40, 40), rnd(-120, -40), { s: 0.5 }); } },
+        draw(g, f, t) {
+          const bites = (t > 0.7) + (t > 1.3) + (t > 1.9); if (bites >= 3 && t > 2.1) return;
+          const h = fj(f, 'handR'); g.save(); g.translate(h[0] - (t > 0.45 ? 6 : 0), h[1] - (t > 0.45 ? 7 : 4)); g.rotate(-0.25);
+          const w = 12 - bites * 3;
+          g.fillStyle = '#c88a3a'; g.fillRect(-6, -7, w + 1, 12); g.fillStyle = '#f0c040'; g.fillRect(-5, -6, w - 1, 10);
+          g.fillStyle = '#a8161c'; for (const [x, y] of [[-3, -3], [1, 1], [-2, 2], [3, -4]]) if (x < w - 7) { g.beginPath(); g.arc(x, y, 1.6, 0, PI * 2); g.fill(); }
+          if (t > 0.45) { g.strokeStyle = 'rgba(246,214,96,0.9)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(w - 6, -2); g.quadraticCurveTo(w - 2, 2, w - 1, -6); g.stroke(); }
+          g.restore();
+        } },
       // Dogman's howl from Legendary Kombat: head thrown back, jaws open, AROOOOO!, then a sniff
       wolfe: { fp: t => t < 2.4 ? ({ aR: [0.5, 0.6], aL: [0.5, 0.6], head: -0.45, jaw: t > 0.4 ? 1 : 0 }) : ({ jaw: 0.1, aR: [0.45, -3.25], aL: [0.6, -1.5] }),
         fx(f, t) { if (once(f, 'howl', t, 0.4)) { SFX.howl(); game.bubbles.push({ str: 'AROOOOO!', x: f.x, y: f.y - hurtH(f) - 20, t: 0, life: 2.0, size: 11, fill: 'white' }); } if (once(f, 'sniff', t, 2.45)) { SFX.sniff(); const h = fj(f, 'head'); FX.puff(h[0], h[1] + 6, 'rgba(250,250,250,0.9)', 10, 2); } } },

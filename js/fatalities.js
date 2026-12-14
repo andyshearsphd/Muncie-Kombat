@@ -1274,6 +1274,104 @@ FATAL.add(K => {
     };
   };
 
+  // ---------- PIZZA ROYAL: Tavern Cut. A giant pizza cutter rolls the victim into rectangle slices ----------
+  S.pizza = (s, A, V, api) => {
+    const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face, vk = V.d.k;
+    const UP = P({ hy: 2, lean: -0.1, head: -0.1, aF: [2.9, 0.1], aB: [2.7, 0.2], fF: [12, 0], fB: [-12, 0] });
+    const DOWN = P({ hy: 8, lean: 0.35, head: 0.25, aF: [0.75, 0.15], aB: [0.6, 0.3], fF: [16, 0], fB: [-14, 0] });
+    const SIDE = P({ hy: 5, lean: 0.25, head: 0.1, aF: [1.55, 0.05], aB: [1.4, 0.2], fF: [14, 0], fB: [-13, 0] });
+    const REST = P({ hy: 2, aF: [0.9, 0.3], aB: [0.6, 0.4], fF: [12, 0], fB: [-12, 0] });
+    const EAT = j => P({ hy: 2, head: 0.1, jaw: j, aF: [1.25, 2.25], aB: [0.55, 0.4], fF: [12, 0], fB: [-12, 0] });
+    const COLS = 3, ROWS = 4;
+    let box = null, wheel = null, pieces = [], held = null, bite = 0, spin = 0;
+    // the cut passes: two straight down, three straight across
+    const PASSES = [[1.0, 1.35, 'v', 1], [1.55, 1.9, 'v', 2], [2.15, 2.42, 'h', 1], [2.52, 2.79, 'h', 2], [2.89, 3.16, 'h', 3]];
+    const gridAt = () => {
+      const pts = ['head', 'handF', 'handB', 'elbowF', 'chest', 'footF', 'footB', 'kneeF'].map(n => J(V, n));
+      const x0 = Math.min(...pts.map(q => q[0])) - 10 * vk, x1 = Math.max(...pts.map(q => q[0])) + 10 * vk, y0 = J(V, 'head')[1] - 17 * vk, y1 = F + 3;
+      return { x0, x1, y0, y1, cw: (x1 - x0) / COLS, rh: (y1 - y0) / ROWS };
+    };
+    const cutter = (g, x, y) => {
+      // a pizza cutter the size of a hubcap; the handle runs back to his fist
+      const h = J(A, 'handF'); R.line(g, h[0], h[1], x, y, '#3a2416', 3.2 * k); R.line(g, h[0], h[1], h[0] + (x - h[0]) * 0.4, h[1] + (y - h[1]) * 0.4, '#5a3a20', 2.2 * k);
+      g.save(); g.translate(x, y); g.rotate(spin);
+      g.fillStyle = '#8a8e98'; g.beginPath(); g.arc(0, 0, 11 * k, 0, PI * 2); g.fill();
+      g.fillStyle = '#d0d4dc'; g.beginPath(); g.arc(0, 0, 9.6 * k, 0, PI * 2); g.fill();
+      g.strokeStyle = 'rgba(140,0,16,0.8)'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, 10.4 * k, 0.4, 2.2); g.stroke();
+      g.fillStyle = '#4a4e56'; g.beginPath(); g.arc(0, 0, 2.2 * k, 0, PI * 2); g.fill();
+      for (let i = 0; i < 4; i++) R.line(g, 0, 0, Math.cos(i * PI / 2) * 8 * k, Math.sin(i * PI / 2) * 8 * k, 'rgba(255,255,255,0.35)', 0.8);
+      g.restore();
+    };
+    // the victim, digitized once into a picture, then cut into a grid of rectangles with raw red edges
+    const slice = () => {
+      const b = box, W = Math.ceil(b.x1 - b.x0), H = Math.ceil(b.y1 - b.y0);
+      const body = document.createElement('canvas'); body.width = W; body.height = H; const bg = body.getContext('2d');
+      bg.translate(-b.x0, -b.y0);
+      const fk = { def: V.def, d: V.d, x: V.x, y: V.y, face: V.face, t: V.t, st: V.st2 }, vp = V.pose;
+      R.digi(bg, V.x, V.y, gg => R.draw(gg, fk, vp, { gore: true }), { box: [20, 0, 340, 330] });
+      const out = [];
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const sx = Math.round(c * b.cw), sy = Math.round(r * b.rh), sw = Math.round((c + 1) * b.cw) - sx, sh2 = Math.round((r + 1) * b.rh) - sy;
+        const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh2; const g = cv.getContext('2d');
+        g.drawImage(body, sx, sy, sw, sh2, 0, 0, sw, sh2);
+        g.globalCompositeOperation = 'source-atop';
+        g.strokeStyle = '#6a000c'; g.lineWidth = 4; g.strokeRect(0, 0, sw, sh2); g.strokeStyle = '#c42a36'; g.lineWidth = 1.4; g.strokeRect(2.2, 2.2, sw - 4.4, sh2 - 4.4);
+        g.fillStyle = 'rgba(236,228,208,0.9)'; if (c === 1 && r > 0 && r < 3) g.fillRect(sw / 2 - 1.2, 0, 2.4, 2.4);
+        const data = g.getImageData(0, 0, sw, sh2).data; let solid = 0; for (let i = 3; i < data.length; i += 16) if (data[i] > 40) solid++;
+        if (solid < 4) continue;   // a cell of empty air, nothing to drop
+        out.push({ cv, w: sw, h: sh2, x: b.x0 + sx + sw / 2, y: b.y0 + sy + sh2 / 2, vx: (c - 1) * rnd(50, 110) + rnd(-25, 25), vy: -rnd(60, 220) + r * 30, a: 0, va: rnd(-5, 5), rest: false, row: r, col: c });
+      }
+      return out;
+    };
+    prop({ layer: 'front', draw(g) {
+      for (const p of pieces) { if (p === held) continue; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.drawImage(p.cv, -p.w / 2, -p.h / 2); g.restore(); }
+      if (wheel) cutter(g, wheel[0], wheel[1]);
+      if (held) { const h = J(A, 'handF'), keep = Math.max(0.25, 1 - bite * 0.25), w = held.w * keep; g.save(); g.translate(h[0] + d * 4 * k, h[1] - 6 * k); g.rotate(-d * 0.35); if (d < 0) g.scale(-1, 1);
+        g.drawImage(held.cv, held.w - w, 0, w, held.h, -w / 2, -held.h / 2, w, held.h); g.restore(); }
+    } });
+    s.at(0.85, () => { box = gridAt(); api.sfx('slash'); api.bubble('ONE TAVERN CUT, COMING UP.', A.x, F - 160, { size: 11, fill: 'white', life: 1.3 }); });
+    for (const [t0] of PASSES) s.at(t0, () => { api.sfx('slash'); api.sfx('squish'); api.shake(3); });
+    s.at(3.35, () => {
+      pieces = slice(); V.hidden = true; api.sfx('crunch'); api.sfx('splat'); api.sfx('big'); api.shake(10); api.flash(); FX.drops(10);
+      const c = J(V, 'chest'); FX.blood(c[0], c[1], 80, 0, 2.2, 1.4); FX.burst(c[0], c[1], 14, ['chunk', 'guts', 'bone', 'chunk', 'liver'], 1.1);
+    });
+    s.at(4.4, () => {
+      // he picks up the slice with the face on it
+      held = pieces.find(p => p.row === 0 && p.col === 1) || pieces[0] || null; if (held) { api.sfx('squish'); }
+    });
+    for (const [tb, n] of [[4.95, 1], [5.45, 2], [5.95, 3]]) s.at(tb, () => { bite = n; api.sfx('chomp'); const h = J(A, 'head'); FX.blood(h[0] + d * 10 * k, h[1] + 6, 12, d, 0.6); FX.gib('chunk', h[0] + d * 10 * k, h[1] + 4, d * rnd(20, 90), rnd(-160, -60), { s: 0.6 }); });
+    s.at(6.15, () => { api.bubble('SQUARE CUT. THE ONLY CUT.', A.x, F - 160, { size: 12, fill: 'gold', life: 1.6 }); });
+    s.at(7.4, () => { s.done = true; });
+    s.tick = (t, dt) => {
+      spin += dt * 14;
+      if (t < 0.8) { V.scriptPose = PS.dizzy(V.t); walkTo(A, V.x - d * 64 * k, dt, api, 140); return; }
+      if (t < 3.35) V.scriptPose = PS.dizzy(V.t);
+      // the cutting passes: the wheel rolls down or across the grid lines
+      const pass = PASSES.find(q => t >= q[0] - 0.2 && t < q[1] + 0.1);
+      if (box && t < 3.3) {
+        if (pass) {
+          const [t0, t1, dir, i] = pass, u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+          if (dir === 'v') { wheel = [box.x0 + box.cw * i, lerp(box.y0, box.y1 - 6, ease(u))]; A.scriptPose = t < t0 ? UP : DOWN; }
+          else { const from = d > 0 ? box.x0 : box.x1, to = d > 0 ? box.x1 : box.x0; wheel = [lerp(from, to, ease(u)), box.y0 + box.rh * i]; A.scriptPose = SIDE; }
+          if (u > 0 && u < 1 && Math.random() < 0.8) FX.blood(wheel[0], wheel[1], 3, dir === 'v' ? 0 : d, 0.5);
+        } else A.scriptPose = t < 1.0 ? UP : REST;
+      } else { wheel = null; }
+      if (t >= 3.3 && t < 4.4) A.scriptPose = REST;
+      if (t >= 4.2 && t < 4.6) A.scriptPose = DOWN;
+      if (t >= 4.6) { const chew = (t > 4.85 && t < 5.05) || (t > 5.35 && t < 5.55) || (t > 5.85 && t < 6.05); A.scriptPose = t < 6.1 ? EAT(chew ? 1 : 0.2) : PS.win(A.t); }
+      // the slices fall, tumble and land flat
+      for (const p of pieces) {
+        if (p.rest || p === held) continue;
+        p.vy += 980 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+        const ext = Math.abs(Math.cos(p.a)) * p.h / 2 + Math.abs(Math.sin(p.a)) * p.w / 2;
+        if (p.y + ext >= F + 2 && p.vy > 0) {
+          const q = Math.round(p.a / (PI / 2)) * (PI / 2); p.a = q; p.rest = true; p.vx = 0;
+          p.y = F + 2 - (Math.abs(Math.cos(q)) > 0.5 ? p.h : p.w) / 2; api.sfx('thud'); FX.blood(p.x, F - 2, 10, 0, 0.5);
+        } else if (Math.random() < 0.3) FX.spurt(p.x, p.y, Math.sign(p.vx) * 0.4, 0.4);
+      }
+    };
+  };
+
   // ---------- WALLY WORLD KAREN: Manager! ----------
   // she demands the manager so loudly the victim's head swells up and bursts
   S.karen = (s, A, V, api) => {

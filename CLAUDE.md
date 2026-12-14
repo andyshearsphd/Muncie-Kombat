@@ -39,3 +39,6 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 - Arenas are inspired by the matching Muncie Hippo Hole Patrol locations, redrawn in a dark MK style, not copied.
 - Becky's name is BEC/KY HA/CK (literally hacked). She is based on Rebecca Hackley (Pimihsaahkwa), a Myaamia woman of the 1820s; keep her portrayal culturally accurate.
 - The game is listed on the Purple Hippo Arcade (repo `andyshearsphd/Arcade`).
+- Wally World Karen is an unplayable boss (Dec 2026), between the Fruit Jar Golem and Slum Lord, at South Wally World, finished with normal fatalities (`plainFinish`).
+- Pizza Royal, the Deep Dish Duke, took her spot on the roster: an original design (pizza-pan crown, ermine cape, stained apron, black mustache), not based on any restaurant chain's mascot. Hot Pie Toss, Crown Boomerang (the crown leaves his head while it flies), Tavern Cut (rectangle slices), eats a square slice to win.
+- Coke Wolf's win pose howls like Dogman's in Legendary Kombat.
