@@ -1070,64 +1070,73 @@ const ROSTER = (() => {
     fatal: { id: 'karen', name: 'MANAGER!' }
   };
 
-  // ---------- PIZZA ROYAL: the Deep Dish Duke, crowned with an old pizza pan ----------
-  const PZV = '#1e5236', PZK = '#e2b48c', PZA = '#efe8da', PZH = '#2a1a10', PZC = '#b8bcc4', PZCD = '#6a6e78', PZE = '#f4f0e6';
-  // the crown: a band cut from a dented pizza pan, jagged points hammered up, rivets and grease
-  function panCrown(g, x0, x1, y, h, tilt) {
-    g.save(); g.translate((x0 + x1) / 2, y); g.rotate(tilt); const w = (x1 - x0) / 2, n = 4;
-    g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w, -h);
-    for (let i = n; i >= 0; i--) { const px = -w + (2 * w) * i / n; g.lineTo(px, -h - (i % 2 ? 0 : h * 0.9)); if (i > 0) g.lineTo(px - w / n, -h * 0.85); }
-    g.lineTo(-w, -h); g.closePath(); fillLit(g, PZC, -w * 0.3, -h, w * 1.2, 0.35, -0.55);
-    g.strokeStyle = PZCD; g.lineWidth = 0.6; g.stroke();
-    g.fillStyle = 'rgba(40,30,20,0.35)'; g.fillRect(-w, -h * 0.35, w * 2, h * 0.35);
-    g.fillStyle = PZCD; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(-w * 0.8 + i * w * 0.4, -h * 0.55, 0.55, 0, PI * 2); g.fill(); }
-    g.fillStyle = 'rgba(150,90,30,0.4)'; g.beginPath(); g.ellipse(w * 0.3, -h * 0.4, 1.8, 0.9, 0.2, 0, PI * 2); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-w * 0.9, -h * 0.85); g.lineTo(w * 0.2, -h * 0.85); g.stroke();
+  // ---------- PIZZA ROYAL: the Deep Dish Duke, a pompous Renaissance-faire king of pizza ----------
+  const PZP = '#5a2a86', PZG = '#e0b030', PZK = '#efc4a0', PZH = '#c0602a', PZE = '#f4f0e6', PZR = '#9a1a2a';
+  // the crown: big, gold and cartoonish, with tall points, gold knobs, jewels and an ermine band. cx, base y, half width, height
+  function bigCrown(g, cx, y, w, h, tilt) {
+    g.save(); g.translate(cx, y); g.rotate(tilt || 0);
+    const n = 5, pts = [];
+    g.beginPath(); g.moveTo(-w, 0); g.lineTo(-w * 1.06, -h * 0.55);
+    for (let i = 0; i < n; i++) { const x = -w + (2 * w) * (i + 0.5) / n, tip = -h * (i === 2 ? 1.05 : i % 2 ? 0.82 : 0.92); g.lineTo(x - w / n * 0.55, -h * 0.5); g.lineTo(x, tip); g.lineTo(x + w / n * 0.55, -h * 0.5); pts.push([x, tip]); }
+    g.lineTo(w * 1.06, -h * 0.55); g.lineTo(w, 0); g.closePath();
+    fillLit(g, PZG, -w * 0.3, -h * 0.6, w * 1.3, 0.45, -0.6); g.strokeStyle = '#8a5a08'; g.lineWidth = 0.7; g.stroke();
+    g.fillStyle = 'rgba(255,244,190,0.7)'; for (const [x, y2] of pts) { g.beginPath(); g.moveTo(x - 0.5, y2 + 2); g.lineTo(x + 0.5, y2 + 2); g.lineTo(x, -h * 0.55); g.fill(); }
+    for (const [x, y2] of pts) { g.beginPath(); g.arc(x, y2 - 1.2, 1.7, 0, PI * 2); fillLit(g, PZG, x - 0.5, y2 - 1.7, 2, 0.6, -0.5); }
+    const gem = ['#c81830', '#2a5ad8', '#1a9a4a', '#2a5ad8', '#c81830'];
+    for (let i = 0; i < n; i++) { const x = -w + (2 * w) * (i + 0.5) / n; g.fillStyle = gem[i]; g.beginPath(); g.ellipse(x, -h * 0.38, 1.5, 1.9, 0, 0, PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x - 0.7, -h * 0.45, 0.6, 0.6); }
+    g.fillStyle = PZE; g.beginPath(); g.ellipse(0, -h * 0.06, w * 1.1, h * 0.17, 0, 0, PI * 2); g.fill();
+    g.fillStyle = '#141414'; for (let i = 0; i < 6; i++) g.fillRect(-w * 0.9 + i * w * 0.36, -h * 0.1 + (i % 2) * 1.2, 0.9, 1.7);
     g.restore();
   }
   // the crown is off his head while it is flying (the Crown Boomerang sets crownOut every frame it is out)
   const crownOn = st => !(st.crownOut && performance.now() - st.crownOut < 150);
   const pizza = {
-    id: 'pizza', name: 'PIZZA ROYAL', short: 'ROYAL', him: 'HIM', k: 1.1, bicep: 0.4, calf: 0.3,
-    bio: 'The Deep Dish Duke. Rules his strip-mall pizza kingdom from the booth by the arcade, crowned with the oldest pan in the kitchen.',
-    d: dims({ thigh: 26, shin: 25, torso: 36, neck: 5, upper: 20, fore: 19, hipW: 15, shW: 17.5, chest: 19, belly: 24, back: 16, thighR: 9.6, kneeR: 6, ankleR: 4.2, shR: 7.2, elbowR: 6, wristR: 4.6, fist: 5.2 }),
-    col: { torso: PZV, armU: PZV, armL: PZV, cuff: PZE, hand: PZK, legU: '#2a2420', legL: '#2a2420', foot: '#140c08', neck: PZK },
-    mat: { torso: 'cloth', armU: 'cloth', armL: 'cloth', legU: 'suit', legL: 'suit' },
-    stats: { speed: 0.92, power: 1.1, weight: 1.35 },
+    id: 'pizza', name: 'PIZZA ROYAL', short: 'ROYAL', him: 'HIM', k: 0.86, bicep: 0, calf: 0,
+    bio: 'The Deep Dish Duke. Crowned himself king of the pizza booth at the Renaissance faire in 1994 and never took the costume off.',
+    // short, skinny and a little wimpy: narrow shoulders, stick limbs, puffy sleeves and pumpkin pants
+    d: dims({ thigh: 22, shin: 22, torso: 31, neck: 5, upper: 17, fore: 16, hipW: 11, shW: 12.5, chest: 12.5, belly: 13, back: 10.5, thighR: 9.4, kneeR: 3.8, ankleR: 2.8, shR: 6.8, elbowR: 3.4, wristR: 2.7, fist: 3.8 }),
+    col: { torso: PZP, armU: PZG, armL: PZP, cuff: PZE, hand: PZK, legU: PZG, legL: '#3c1c5a', foot: '#2a0e3e', neck: PZK },
+    mat: { torso: 'cloth', armU: 'cloth', armL: 'cloth', legU: 'cloth', legL: 'cloth' },
+    stats: { speed: 1.08, power: 0.88, weight: 0.8 },
     behind(g, d, J, st) {
-      // a short ermine-trimmed cape hanging off the back of the shoulders
+      // a red velvet cape with an ermine hem, swinging behind him
       const t = st.t || 0, a = J.sh, b = J.hip, sw = Math.sin(t * 2.4) * 2;
-      g.beginPath(); g.moveTo(a[0] - 4, a[1] - 2); g.quadraticCurveTo(a[0] - 16 - sw, (a[1] + b[1]) / 2, b[0] - 14 - sw, b[1] + 10); g.lineTo(b[0] - 2, b[1] + 6); g.lineTo(a[0] + 2, a[1]); g.closePath();
-      fillLit(g, '#7a1420', a[0] - 8, a[1] + 10, 22, 0.2, -0.6);
-      g.strokeStyle = PZE; g.lineWidth = 3; g.beginPath(); g.moveTo(b[0] - 14 - sw, b[1] + 10); g.lineTo(b[0] - 2, b[1] + 6); g.stroke();
-      g.fillStyle = '#141414'; for (let i = 0; i < 3; i++) g.fillRect(b[0] - 12 - sw + i * 4, b[1] + 7.5 - i * 1.2, 0.9, 1.8);
+      g.beginPath(); g.moveTo(a[0] - 4, a[1] - 3); g.quadraticCurveTo(a[0] - 18 - sw, (a[1] + b[1]) / 2, b[0] - 16 - sw, b[1] + 16); g.lineTo(b[0] - 2, b[1] + 10); g.lineTo(a[0] + 2, a[1]); g.closePath();
+      fillLit(g, PZR, a[0] - 8, a[1] + 10, 24, 0.25, -0.6);
+      g.strokeStyle = PZE; g.lineWidth = 3.4; g.beginPath(); g.moveTo(b[0] - 16 - sw, b[1] + 16); g.lineTo(b[0] - 2, b[1] + 10); g.stroke();
+      g.fillStyle = '#141414'; for (let i = 0; i < 3; i++) g.fillRect(b[0] - 14 - sw + i * 4.4, b[1] + 13.5 - i * 1.6, 0.9, 1.8);
     },
     torsoDetail(g, d, st, L) {
-      // a stained white apron over the velvet, apron strings, and an ermine collar on the shoulders
-      g.beginPath(); g.moveTo(d.belly * 0.15, -L * 0.62); g.lineTo(d.belly * 1.02, -L * 0.62); g.quadraticCurveTo(d.belly * 1.12, -L * 0.3, d.belly * 0.98, 2); g.lineTo(d.belly * 0.12, 2); g.closePath();
-      fillLit(g, PZA, d.belly * 0.6, -L * 0.4, L * 0.5, 0.2, -0.4);
-      g.fillStyle = 'rgba(170,30,20,0.55)'; for (const [x, y, r] of [[0.7, 0.5, 2.2], [0.45, 0.3, 1.4], [0.85, 0.2, 1.1], [0.35, 0.12, 1.6]]) { g.beginPath(); g.ellipse(d.belly * x, -L * y, r, r * 0.7, 0.4, 0, PI * 2); g.fill(); }
-      g.fillStyle = 'rgba(200,150,60,0.4)'; g.beginPath(); g.ellipse(d.belly * 0.6, -L * 0.18, 2.6, 1.2, -0.2, 0, PI * 2); g.fill();
-      R.line(g, d.belly * 0.15, -L * 0.62, -d.back * 0.6, -L * 0.5, PZA, 1.1);
-      g.fillStyle = PZE; g.beginPath(); g.ellipse(d.shW * 0.25, -L * 0.98, d.shW * 0.85, 4.2, 0.1, 0, PI * 2); g.fill();
-      g.fillStyle = '#141414'; for (let i = 0; i < 4; i++) g.fillRect(d.shW * (-0.3 + i * 0.32), -L * (0.99 - (i % 2) * 0.03), 0.9, 1.7);
-      g.fillStyle = '#d8b040'; g.beginPath(); g.arc(d.shW * 0.8, -L * 0.9, 1.4, 0, PI * 2); g.fill();
+      // gold slashes in the doublet, a tabard with a pizza-slice crest, a gold belt and a big white ruff
+      g.strokeStyle = 'rgba(224,176,48,0.75)'; g.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const x = -d.back * 0.4 + i * 4.2; g.beginPath(); g.moveTo(x, -L * 0.85); g.lineTo(x + 0.8, -L * 0.55); g.stroke(); }
+      g.beginPath(); g.moveTo(d.belly * 0.25, -L * 0.86); g.lineTo(d.belly * 0.98, -L * 0.86); g.quadraticCurveTo(d.belly * 1.12, -L * 0.4, d.belly * 0.95, 4); g.lineTo(d.belly * 0.2, 4); g.closePath();
+      fillLit(g, '#7a3aa6', d.belly * 0.6, -L * 0.45, L * 0.5, 0.25, -0.4); g.strokeStyle = PZG; g.lineWidth = 1.3; g.stroke();
+      const cx = d.belly * 0.62, cy = -L * 0.6;
+      g.beginPath(); g.moveTo(cx - 4.6, cy - 4); g.lineTo(cx + 4.6, cy - 4); g.lineTo(cx, cy + 6); g.closePath(); g.fillStyle = '#f0c040'; g.fill(); g.fillStyle = '#c88a3a'; g.fillRect(cx - 4.8, cy - 5.4, 9.6, 1.8);
+      g.fillStyle = '#a8161c'; for (const [x, y] of [[-1.6, -1.6], [1.6, -1.2], [0, 1.8]]) { g.beginPath(); g.arc(cx + x, cy + y, 1, 0, PI * 2); g.fill(); }
+      g.fillStyle = PZG; g.fillRect(-d.back * 0.6, -L * 0.2, d.belly * 1.7, 2.6); g.fillStyle = '#8a5a08'; g.fillRect(d.belly * 0.55, -L * 0.21, 3.2, 3);
+      // the ruff: a ring of white pleats around the neck
+      g.fillStyle = PZE; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = PI * 2 * i / 14, r = i % 2 ? 5.2 : 6.6; g.lineTo(d.shW * 0.28 + Math.cos(a) * r * 1.5, -L * 1.0 + Math.sin(a) * r * 0.55); } g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(160,150,140,0.8)'; g.lineWidth = 0.5; g.stroke();
     },
     head(g, st) {
       humanHead(g, st, {
-        skin: PZK, chin: 2.6, nose: 1.4, eyeC: '#3a2a1a', browC: 'rgba(30,18,8,0.95)',
-        back(g) { g.beginPath(); g.moveTo(-2, -25); g.bezierCurveTo(-11, -25, -10, -12, -6, -7); g.lineTo(-3, -8); g.quadraticCurveTo(-4, -18, -1, -22); g.closePath(); fillLit(g, PZH, -6, -17, 9, 0.15, -0.5); },
+        skin: PZK, chin: 2.4, nose: 1.6, eyeC: '#2a4a8a', browC: 'rgba(150,70,30,0.95)',
+        back(g) { g.beginPath(); g.moveTo(-3, -16); g.bezierCurveTo(-11, -17, -11, -9, -6, -6); g.lineTo(-3, -8); g.quadraticCurveTo(-5, -12, -2, -14); g.closePath(); fillLit(g, PZH, -6, -12, 7, 0.2, -0.5); },
         front(g) {
-          // slicked-back dark hair, heavy jowls, a thick black mustache, the pan crown
-          g.beginPath(); g.moveTo(-5, -14); g.bezierCurveTo(-7, -24, 2, -28, 9, -25.6); g.quadraticCurveTo(5, -24, 2, -22.6); g.quadraticCurveTo(-2, -20.6, -3, -14); g.closePath(); fillLit(g, PZH, 2, -24, 8, 0.25, -0.4);
-          g.fillStyle = 'rgba(110,50,30,0.28)'; g.beginPath(); g.ellipse(5, -1.6, 6.4, 3, -0.15, 0, PI * 2); g.fill();
-          g.fillStyle = '#120a06'; g.beginPath(); g.moveTo(7.2, -7.2); g.quadraticCurveTo(10, -8.6, 13.8, -7.4); g.quadraticCurveTo(15.6, -5.6, 14.8, -4); g.quadraticCurveTo(12.6, -6, 10.6, -5.8); g.quadraticCurveTo(8.4, -5.8, 7.2, -7.2); g.fill();
-          if (crownOn(st)) panCrown(g, -6.6, 11.4, -21.4, 5.2, -0.08);
+          // bald and shiny on top with a ginger fringe, rosy cheeks, a waxed curly mustache and a pointy goatee, all under the big crown
+          g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(3, -21, 4, 1.6, -0.2, 0, PI * 2); g.fill();
+          g.fillStyle = 'rgba(220,70,70,0.35)'; g.beginPath(); g.ellipse(6.4, -3.6, 3.2, 2.2, 0, 0, PI * 2); g.fill();
+          g.strokeStyle = '#a8501e'; g.lineWidth = 1.6; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(9.6, -6.2); g.quadraticCurveTo(13, -7.6, 15.4, -6); g.quadraticCurveTo(17.4, -4.2, 15.8, -2.8); g.quadraticCurveTo(14.4, -2.4, 14.8, -4); g.stroke();
+          g.beginPath(); g.moveTo(9.4, -6.2); g.quadraticCurveTo(7, -7.2, 5.6, -6.2); g.stroke();
+          g.fillStyle = '#a8501e'; g.beginPath(); g.moveTo(8.6, 0.6); g.lineTo(12, 0.4); g.lineTo(10.6, 6.6); g.closePath(); g.fill();
+          if (crownOn(st)) bigCrown(g, 2.2, -19.4, 9.6, 16, -0.06);
         },
         mouth(g) {
-          if (st.dead) { g.fillStyle = '#2a0404'; g.beginPath(); g.ellipse(10.4, -3.6, 1.5, 1.3, 0, 0, PI * 2); g.fill(); g.fillStyle = '#8a0010'; g.fillRect(9.9, -2.8, 1.2, 5); return; }
-          if ((st.jaw || 0) > 0.3) { g.fillStyle = '#2a0606'; g.beginPath(); g.ellipse(10.2, -3.2, 2.2, 1.2 + st.jaw * 1.4, 0, 0, PI * 2); g.fill(); g.fillStyle = '#efe6d4'; g.fillRect(8.8, -4.2, 2.8, 0.8); return; }
-          g.strokeStyle = 'rgba(70,20,15,0.85)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(8.4, -3.4); g.quadraticCurveTo(10.2, -2.4, 11.8, -3.6); g.stroke();
+          if (st.dead) { g.fillStyle = '#2a0404'; g.beginPath(); g.ellipse(10.4, -3.2, 1.5, 1.3, 0, 0, PI * 2); g.fill(); g.fillStyle = '#8a0010'; g.fillRect(9.9, -2.4, 1.2, 5); return; }
+          if ((st.jaw || 0) > 0.3) { g.fillStyle = '#2a0606'; g.beginPath(); g.ellipse(10.2, -2.8, 2.2, 1.2 + st.jaw * 1.4, 0, 0, PI * 2); g.fill(); g.fillStyle = '#efe6d4'; g.fillRect(8.8, -3.8, 2.8, 0.8); return; }
+          g.strokeStyle = 'rgba(90,20,15,0.85)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(8.6, -3); g.quadraticCurveTo(10.2, -2.2, 11.8, -3.4); g.stroke();
         }
       });
     },
@@ -1301,23 +1310,27 @@ const ROSTER = (() => {
     },
     pizza: {
       detail: (g, d, G) => {
-        // the stained apron down the front, apron strings, and the ermine collar across the shoulders
-        g.beginPath(); g.moveTo(-G.shx * 0.62, G.sY + (G.hipY - G.sY) * 0.36); g.lineTo(G.shx * 0.62, G.sY + (G.hipY - G.sY) * 0.36); g.lineTo(G.shx * 0.7, G.hipY + 3); g.lineTo(-G.shx * 0.7, G.hipY + 3); g.closePath();
-        fillLit(g, PZA, 0, (G.sY + G.hipY) / 2, G.shx, 0.2, -0.4);
-        g.fillStyle = 'rgba(170,30,20,0.55)'; for (const [x, y, r] of [[-0.3, 0.55, 2.2], [0.25, 0.7, 1.5], [0.1, 0.88, 1.2], [-0.15, 0.95, 1.6]]) { g.beginPath(); g.ellipse(G.shx * x, G.sY + (G.hipY - G.sY) * y, r, r * 0.7, 0.3, 0, PI * 2); g.fill(); }
-        g.fillStyle = PZE; g.beginPath(); g.ellipse(0, G.sY + 1, G.shx * 1.05, 4.4, 0, 0, PI * 2); g.fill();
-        g.fillStyle = '#141414'; for (let i = 0; i < 7; i++) g.fillRect(-G.shx * 0.9 + i * G.shx * 0.3, G.sY + (i % 2 ? 1.6 : -0.6), 0.9, 1.7);
-        g.fillStyle = '#d8b040'; g.beginPath(); g.arc(0, G.sY + 4.6, 1.5, 0, PI * 2); g.fill();
+        // the tabard with the pizza-slice crest, gold belt, and the ruff
+        g.beginPath(); g.moveTo(-G.shx * 0.6, G.sY + 3); g.lineTo(G.shx * 0.6, G.sY + 3); g.lineTo(G.shx * 0.66, G.hipY + 5); g.lineTo(-G.shx * 0.66, G.hipY + 5); g.closePath();
+        fillLit(g, '#7a3aa6', 0, (G.sY + G.hipY) / 2, G.shx, 0.25, -0.4); g.strokeStyle = PZG; g.lineWidth = 1.4; g.stroke();
+        const cy = G.sY + (G.hipY - G.sY) * 0.35;
+        g.beginPath(); g.moveTo(-5.4, cy - 4.6); g.lineTo(5.4, cy - 4.6); g.lineTo(0, cy + 7); g.closePath(); g.fillStyle = '#f0c040'; g.fill(); g.fillStyle = '#c88a3a'; g.fillRect(-5.6, cy - 6.2, 11.2, 2);
+        g.fillStyle = '#a8161c'; for (const [x, y] of [[-1.8, -1.8], [1.8, -1.4], [0, 2.2]]) { g.beginPath(); g.arc(x, cy + y, 1.1, 0, PI * 2); g.fill(); }
+        g.fillStyle = PZG; g.fillRect(-G.shx * 0.95, G.sY + (G.hipY - G.sY) * 0.78, G.shx * 1.9, 2.8); g.fillStyle = '#8a5a08'; g.fillRect(-1.8, G.sY + (G.hipY - G.sY) * 0.78 - 0.3, 3.6, 3.4);
+        g.fillStyle = PZE; g.beginPath(); for (let i = 0; i <= 18; i++) { const a = PI * 2 * i / 18, r = i % 2 ? 6 : 7.8; g.lineTo(Math.cos(a) * r * 1.6, G.sY - 1 + Math.sin(a) * r * 0.5); } g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(160,150,140,0.8)'; g.lineWidth = 0.5; g.stroke();
       },
       head(g, st) {
-        humanFront(g, st, { skin: PZK, w: 9.4, chin: 3.2, eyeC: '#3a2a1a', browC: 'rgba(30,18,8,0.95)',
-          back(g) { g.beginPath(); g.moveTo(-10, -8); g.bezierCurveTo(-12, -22, -7, -28.6, 0, -28.6); g.bezierCurveTo(7, -28.6, 12, -22, 10, -8); g.quadraticCurveTo(0, -14, -10, -8); g.closePath(); fillLit(g, PZH, 0, -22, 12, 0.15, -0.5); },
+        humanFront(g, st, { skin: PZK, w: 9.4, chin: 3, eyeC: '#2a4a8a', browC: 'rgba(150,70,30,0.95)',
+          back(g) { for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 8.6, -17); g.quadraticCurveTo(sd * 12.4, -12, sd * 9.6, -5); g.lineTo(sd * 8, -8); g.closePath(); fillLit(g, PZH, sd * 9, -12, 6, 0.2, -0.5); } },
           front(g, jaw) {
-            g.beginPath(); g.moveTo(-9, -16); g.quadraticCurveTo(-9.6, -27.4, 0, -27.6); g.quadraticCurveTo(9.6, -27.4, 9, -16); g.quadraticCurveTo(7, -23.6, 0, -23.8); g.quadraticCurveTo(-7, -23.6, -9, -16); g.closePath(); fillLit(g, PZH, 0, -24, 9, 0.25, -0.4);
-            g.fillStyle = 'rgba(110,50,30,0.25)'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 6.4, -1.4, 3.6, 3, 0, 0, PI * 2); g.fill(); }
-            // the thick black mustache, parted in the middle and curled up at the ends
-            g.fillStyle = '#120a06'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 0.4, -6.6); g.quadraticCurveTo(sd * 4.6, -7.8, sd * 7.4, -6.2); g.quadraticCurveTo(sd * 8.2, -4, sd * 6.6, -3.8); g.quadraticCurveTo(sd * 4, -5.4, sd * 0.4, -5); g.closePath(); g.fill(); }
-            if (crownOn(st)) panCrown(g, -10.4, 10.4, -23.4, 6, 0);
+            g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-2, -21, 4, 1.6, 0, 0, PI * 2); g.fill();
+            g.fillStyle = 'rgba(220,70,70,0.35)'; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 6, -2.4, 2.8, 2, 0, 0, PI * 2); g.fill(); }
+            // the waxed mustache, curled up into spirals at both ends, and the pointy goatee
+            g.strokeStyle = '#a8501e'; g.lineWidth = 1.6; g.lineCap = 'round';
+            for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 0.6, -6); g.quadraticCurveTo(sd * 4.6, -7.4, sd * 7.6, -5.6); g.quadraticCurveTo(sd * 9.6, -3.6, sd * 8, -2.4); g.quadraticCurveTo(sd * 6.6, -2.2, sd * 7.2, -3.8); g.stroke(); }
+            g.fillStyle = '#a8501e'; g.beginPath(); g.moveTo(-2, 2.6); g.lineTo(2, 2.6); g.lineTo(0, 9); g.closePath(); g.fill();
+            if (crownOn(st)) bigCrown(g, 0, -19.6, 11.4, 17.5, 0);
           } });
       }
     },
@@ -1697,6 +1710,8 @@ const ROSTER = (() => {
   Object.assign(slumlord, { arena: 'rental', death: 'slumDie', aiStyle: { taunt: 0.12 } });
   Object.assign(dan, { arena: 'hell', death: 'danDie', sp2Mod: { fire: 1 }, fireTrail: true });
 
-  const PORTRAIT = { karen: [0.42, 0.98, 0.9], pizza: [0.42, 1.0, 0.7], catbear: [0.36, 0.92, 0.85], councilman: [0.42, 0.98, 0.9], prez: [0.42, 0.98, 1.0], gertie: [0.42, 0.78, 1.5], painter: [0.5, 0.86, 0.85], hippo: [0.3, 0.9, 0.85], garf: [0.4, 0.9, 0.95], turkey: [0.36, 0.94, 1.45], chucky: [0.38, 0.95, 0.85], wolfe: [0.3, 0.92, 0.8], em: [0.42, 0.96, 0.95], slumlord: [0.42, 0.92, 0.85], tinkle: [0.42, 0.96, 0.9], golem: [0.5, 0.7, 1], dan: [0.42, 0.95, 0.85], tinman: [0.4, 1.02, 0.78], bunyon: [0.42, 0.98, 0.82], becky: [0.42, 0.94, 0.95], possum: [0.28, 0.9, 0.85] };
-  return KIT.roster(FIGHTERS, BOSSES, { front: FRONT, portrait: PORTRAIT });
+  const PORTRAIT = { karen: [0.42, 0.98, 0.9], pizza: [0.42, 0.92, 0.62], catbear: [0.36, 0.92, 0.85], councilman: [0.42, 0.98, 0.9], prez: [0.42, 0.98, 1.0], gertie: [0.42, 0.78, 1.5], painter: [0.5, 0.86, 0.85], hippo: [0.3, 0.9, 0.85], garf: [0.4, 0.9, 0.95], turkey: [0.36, 0.94, 1.45], chucky: [0.38, 0.95, 0.85], wolfe: [0.3, 0.92, 0.8], em: [0.42, 0.96, 0.95], slumlord: [0.42, 0.92, 0.85], tinkle: [0.42, 0.96, 0.9], golem: [0.5, 0.7, 1], dan: [0.42, 0.95, 0.85], tinman: [0.4, 1.02, 0.78], bunyon: [0.42, 0.98, 0.82], becky: [0.42, 0.94, 0.95], possum: [0.28, 0.9, 0.85] };
+  const OUT = KIT.roster(FIGHTERS, BOSSES, { front: FRONT, portrait: PORTRAIT });
+  OUT.drawCrown = bigCrown;   // Pizza Royal's crown, also drawn by his Crown Boomerang
+  return OUT;
 })();
