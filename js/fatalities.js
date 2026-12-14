@@ -962,7 +962,7 @@ FATAL.add(K => {
     const hurtLen = () => api.hurtH(V);
   };
 
-  // ---------- BEC/KY HA/CK: Lights Out ----------
+  // ---------- BECKY HACK: Lights Out ----------
   S.becky = (s, A, V, api) => {
     const PS = api.PS, k = A.d.k, F = api.FLOOR, d = A.face;
     pushIn(s, api, [1.9, 2.9, 3.7, 4.6], 1.5, () => [(A.x + V.x) / 2, F - 92]);   // the falling head meets her foot
@@ -1340,6 +1340,7 @@ FATAL.add(K => {
       held = pieces.find(p => p.row === 0 && p.col === 1) || pieces[0] || null; if (held) { api.sfx('squish'); }
     });
     for (const [tb, n] of [[4.95, 1], [5.45, 2], [5.95, 3]]) s.at(tb, () => { bite = n; api.sfx('chomp'); const h = J(A, 'head'); FX.blood(h[0] + d * 10 * k, h[1] + 6, 12, d, 0.6); FX.gib('chunk', h[0] + d * 10 * k, h[1] + 4, d * rnd(20, 90), rnd(-160, -60), { s: 0.6 }); });
+    s.at(6.1, () => { held = null; wheel = null; });   // the last bite: nothing left in his hand
     s.at(6.15, () => { api.bubble('SQUARE CUT. THE ONLY CUT.', A.x, F - 160, { size: 12, fill: 'gold', life: 1.6 }); });
     s.at(7.4, () => { s.done = true; });
     s.tick = (t, dt) => {

@@ -123,8 +123,8 @@ window.GAME = {
     // Wally World Karen's expired coupons: three at once, fanned out
     coupons: { speed: 300, dmg: 4, w: 10, h: 7, spread: [-50, 0, 50], sfx: 'whoosh', draw(g, p, s, t) { g.rotate(Math.sin(t * 20) * 0.4); g.fillStyle = '#fff6c8'; g.fillRect(-7, -4, 14, 8); g.strokeStyle = '#2a2a2a'; g.setLineDash([1, 1]); g.lineWidth = 0.5; g.strokeRect(-7, -4, 14, 8); g.setLineDash([]); g.fillStyle = '#c81818'; g.font = '4px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('50¢ OFF', 0, 1.6); g.textAlign = 'left'; } },
     // Pizza Royal's Hot Pie Toss: a scalding pie spun flat like a disc, steam trailing
-    pie: { speed: 330, dmg: 8, w: 13, h: 6, sfx: 'whoosh', hitSfx: 'splat', draw(g, p, s, t) {
-      g.scale(1, 0.42); g.rotate(t * 14 * s);
+    pie: { speed: 330, dmg: 8, w: 21, h: 10, sfx: 'whoosh', hitSfx: 'splat', draw(g, p, s, t) {
+      g.scale(1.65, 0.7); g.rotate(t * 14 * s);
       g.fillStyle = '#c88a3a'; g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#f0c040'; g.beginPath(); g.arc(0, 0, 10.4, 0, Math.PI * 2); g.fill();
       g.fillStyle = 'rgba(200,60,20,0.5)'; g.beginPath(); g.arc(0, 0, 10.4, 0, Math.PI * 2); g.fill();
@@ -135,7 +135,7 @@ window.GAME = {
     // Pizza Royal's Crown Boomerang: the big gold crown spins out and comes back; it is off his head while it flies
     crown: { speed: 310, dmg: 7, w: 12, h: 10, boomerang: true, turn: 0.55, sfx: 'whoosh', hitSfx: 'clang', draw(g, p, s, t) {
       const th = p.thrower || (p.thrower = p.o); if (th.st2) th.st2.crownOut = performance.now();
-      g.rotate(t * 20 * s); g.translate(0, 7); ROSTER.drawCrown(g, 0, 0, 9, 15);
+      g.rotate(t * 20 * s); g.translate(0, 10); ROSTER.drawCrown(g, 0, 0, 9, 22);
     } },
     // Bearcat's fight song: a stack of purple sound waves that stuns
     fightsong: { speed: 260, dmg: 7, w: 14, h: 24, fx: 'stun', sfx: 'horn', draw(g, p, s, t) { g.scale(s * 1.6, 1.6); for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(${210 - i * 30},150,255,${0.95 - i * 0.22})`; g.lineWidth = 3; g.beginPath(); g.arc(-i * 6, 0, 7 + i * 4 + Math.sin(t * 30) * 1.5, -1.0, 1.0); g.stroke(); } g.scale(s / 1.6, 1 / 1.6); g.fillStyle = '#f0e8ff'; g.font = '8px Anton, Impact, sans-serif'; g.fillText('♪', -3, -10 + Math.sin(t * 12) * 2); } },

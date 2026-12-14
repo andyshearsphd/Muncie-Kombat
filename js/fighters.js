@@ -744,7 +744,7 @@ const ROSTER = (() => {
     fatal: { id: 'bunyon', name: 'TIMBER' }
   };
 
-  // ---------- BEC/KY HA/CK: Pimihsaahkwa, Myaamia, owner of the Hackley Reserve ----------
+  // ---------- BECKY HACK: Pimihsaahkwa, Myaamia, owner of the Hackley Reserve ----------
   // dress after documented Myaamia clothing of the 1820s: ribbonworked wool wrap skirt to below
   // the knee, matching leggings and flapped moccasins, a cloth blouse set with silver brooches
   const BKS = '#a86e4c', BKB = '#7a2a24', BKSK = '#1c1f3a', BKL = '#6a1414', BKM = '#a88458', RIB = ['#c8202a', '#e8c030', '#f0ece0', '#2a6a3a'];
@@ -758,7 +758,7 @@ const ROSTER = (() => {
   }
   function brooches(g, pts) { for (const [x, y] of pts) { g.fillStyle = '#d8dce6'; g.beginPath(); g.arc(x, y, 1.7, 0, PI * 2); g.fill(); g.fillStyle = '#7a808a'; g.beginPath(); g.arc(x, y, 0.7, 0, PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(x - 1, y - 1.2, 0.8, 0.8); } }
   const becky = {
-    id: 'becky', name: 'BEC/KY HA/CK', short: 'BECKY', him: 'HER', k: 1.0, bicep: 0.15, calf: 0.25,
+    id: 'becky', name: 'BECKY HACK', short: 'BECKY', him: 'HER', k: 1.0, bicep: 0.15, calf: 0.25,
     bio: 'Pimihsaahkwa. Myaamia. In 1818 she owned the 672 acres that became Muncie. Get off her land.',
     d: dims({ thigh: 27, shin: 26, torso: 33, upper: 19, fore: 18, hipW: 12, shW: 13.5, chest: 13.5, belly: 10.5, back: 10.5, thighR: 7, kneeR: 4.4, ankleR: 3.4, shR: 5.2, elbowR: 3.6, wristR: 3, fist: 3.6, footL: 11.5 }),
     col: { torso: BKB, armU: BKB, armL: BKB, cuff: BKB, hand: BKS, legU: BKL, legL: BKL, foot: BKM, neck: BKS },
@@ -1075,17 +1075,17 @@ const ROSTER = (() => {
   // the crown: big, gold and cartoonish, with tall points, gold knobs, jewels and an ermine band. cx, base y, half width, height
   function bigCrown(g, cx, y, w, h, tilt) {
     g.save(); g.translate(cx, y); g.rotate(tilt || 0);
-    const n = 5, pts = [];
-    g.beginPath(); g.moveTo(-w, 0); g.lineTo(-w * 1.06, -h * 0.55);
-    for (let i = 0; i < n; i++) { const x = -w + (2 * w) * (i + 0.5) / n, tip = -h * (i === 2 ? 1.05 : i % 2 ? 0.82 : 0.92); g.lineTo(x - w / n * 0.55, -h * 0.5); g.lineTo(x, tip); g.lineTo(x + w / n * 0.55, -h * 0.5); pts.push([x, tip]); }
-    g.lineTo(w * 1.06, -h * 0.55); g.lineTo(w, 0); g.closePath();
-    fillLit(g, PZG, -w * 0.3, -h * 0.6, w * 1.3, 0.45, -0.6); g.strokeStyle = '#8a5a08'; g.lineWidth = 0.7; g.stroke();
-    g.fillStyle = 'rgba(255,244,190,0.7)'; for (const [x, y2] of pts) { g.beginPath(); g.moveTo(x - 0.5, y2 + 2); g.lineTo(x + 0.5, y2 + 2); g.lineTo(x, -h * 0.55); g.fill(); }
-    for (const [x, y2] of pts) { g.beginPath(); g.arc(x, y2 - 1.2, 1.7, 0, PI * 2); fillLit(g, PZG, x - 0.5, y2 - 1.7, 2, 0.6, -0.5); }
+    const n = 5, pts = [], tall = [0.78, 0.95, 1.12, 0.9, 0.74];
+    g.beginPath(); g.moveTo(-w * 0.92, 0); g.quadraticCurveTo(-w * 1.18, -h * 0.25, -w * 1.12, -h * 0.42);
+    for (let i = 0; i < n; i++) { const x = -w * 1.05 + (2.1 * w) * (i + 0.5) / n, tip = -h * tall[i], lean = (i - 2) * w * 0.06; g.lineTo(x - w / n * 0.6, -h * 0.4); g.quadraticCurveTo(x - w * 0.05 + lean, (tip - h * 0.4) / 2, x + lean, tip); g.quadraticCurveTo(x + w * 0.05 + lean, (tip - h * 0.4) / 2, x + w / n * 0.6, -h * 0.4); pts.push([x + lean, tip]); }
+    g.quadraticCurveTo(w * 1.18, -h * 0.25, w * 0.92, 0); g.closePath();
+    fillLit(g, PZG, -w * 0.3, -h * 0.55, w * 1.4, 0.5, -0.6); g.strokeStyle = '#6a4004'; g.lineWidth = 1.2; g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = 'rgba(255,246,200,0.75)'; g.lineWidth = 0.8; for (const [x, t2] of pts) { g.beginPath(); g.moveTo(x - 0.8, t2 + 3); g.lineTo(x - 0.4, -h * 0.45); g.stroke(); }
+    for (const [x, t2] of pts) { g.beginPath(); g.arc(x, t2 - 2.2, 2.8, 0, PI * 2); fillLit(g, PZG, x - 0.9, t2 - 3, 3, 0.7, -0.5); g.strokeStyle = '#6a4004'; g.lineWidth = 0.8; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(x - 1.4, t2 - 3.6, 0.9, 0.9); }
     const gem = ['#c81830', '#2a5ad8', '#1a9a4a', '#2a5ad8', '#c81830'];
-    for (let i = 0; i < n; i++) { const x = -w + (2 * w) * (i + 0.5) / n; g.fillStyle = gem[i]; g.beginPath(); g.ellipse(x, -h * 0.38, 1.5, 1.9, 0, 0, PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x - 0.7, -h * 0.45, 0.6, 0.6); }
-    g.fillStyle = PZE; g.beginPath(); g.ellipse(0, -h * 0.06, w * 1.1, h * 0.17, 0, 0, PI * 2); g.fill();
-    g.fillStyle = '#141414'; for (let i = 0; i < 6; i++) g.fillRect(-w * 0.9 + i * w * 0.36, -h * 0.1 + (i % 2) * 1.2, 0.9, 1.7);
+    for (let i = 0; i < n; i++) { const x = -w * 1.05 + (2.1 * w) * (i + 0.5) / n; g.fillStyle = gem[i]; g.beginPath(); g.ellipse(x, -h * 0.27, 2.1, 2.7, 0, 0, PI * 2); g.fill(); g.strokeStyle = '#6a4004'; g.lineWidth = 0.6; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(x - 1, -h * 0.33, 0.9, 0.9); }
+    g.fillStyle = PZE; g.beginPath(); g.ellipse(0, -h * 0.04, w * 1.08, h * 0.12, 0, 0, PI * 2); g.fill(); g.strokeStyle = 'rgba(120,110,100,0.7)'; g.lineWidth = 0.5; g.stroke();
+    g.fillStyle = '#141414'; for (let i = 0; i < 7; i++) g.fillRect(-w * 0.9 + i * w * 0.3, -h * 0.07 + (i % 2) * 1.2, 0.9, 1.8);
     g.restore();
   }
   // the crown is off his head while it is flying (the Crown Boomerang sets crownOut every frame it is out)
@@ -1131,7 +1131,7 @@ const ROSTER = (() => {
           g.beginPath(); g.moveTo(9.6, -6.2); g.quadraticCurveTo(13, -7.6, 15.4, -6); g.quadraticCurveTo(17.4, -4.2, 15.8, -2.8); g.quadraticCurveTo(14.4, -2.4, 14.8, -4); g.stroke();
           g.beginPath(); g.moveTo(9.4, -6.2); g.quadraticCurveTo(7, -7.2, 5.6, -6.2); g.stroke();
           g.fillStyle = '#a8501e'; g.beginPath(); g.moveTo(8.6, 0.6); g.lineTo(12, 0.4); g.lineTo(10.6, 6.6); g.closePath(); g.fill();
-          if (crownOn(st)) bigCrown(g, 2.2, -19.4, 9.6, 16, -0.06);
+          if (crownOn(st)) bigCrown(g, 2.2, -19.4, 10.4, 27, -0.06);
         },
         mouth(g) {
           if (st.dead) { g.fillStyle = '#2a0404'; g.beginPath(); g.ellipse(10.4, -3.2, 1.5, 1.3, 0, 0, PI * 2); g.fill(); g.fillStyle = '#8a0010'; g.fillRect(9.9, -2.4, 1.2, 5); return; }
@@ -1330,7 +1330,7 @@ const ROSTER = (() => {
             g.strokeStyle = '#a8501e'; g.lineWidth = 1.6; g.lineCap = 'round';
             for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 0.6, -6); g.quadraticCurveTo(sd * 4.6, -7.4, sd * 7.6, -5.6); g.quadraticCurveTo(sd * 9.6, -3.6, sd * 8, -2.4); g.quadraticCurveTo(sd * 6.6, -2.2, sd * 7.2, -3.8); g.stroke(); }
             g.fillStyle = '#a8501e'; g.beginPath(); g.moveTo(-2, 2.6); g.lineTo(2, 2.6); g.lineTo(0, 9); g.closePath(); g.fill();
-            if (crownOn(st)) bigCrown(g, 0, -19.6, 11.4, 17.5, 0);
+            if (crownOn(st)) bigCrown(g, 0, -19.6, 12.2, 29, 0);
           } });
       }
     },
@@ -1710,7 +1710,7 @@ const ROSTER = (() => {
   Object.assign(slumlord, { arena: 'rental', death: 'slumDie', aiStyle: { taunt: 0.12 } });
   Object.assign(dan, { arena: 'hell', death: 'danDie', sp2Mod: { fire: 1 }, fireTrail: true });
 
-  const PORTRAIT = { karen: [0.42, 0.98, 0.9], pizza: [0.42, 0.92, 0.62], catbear: [0.36, 0.92, 0.85], councilman: [0.42, 0.98, 0.9], prez: [0.42, 0.98, 1.0], gertie: [0.42, 0.78, 1.5], painter: [0.5, 0.86, 0.85], hippo: [0.3, 0.9, 0.85], garf: [0.4, 0.9, 0.95], turkey: [0.36, 0.94, 1.45], chucky: [0.38, 0.95, 0.85], wolfe: [0.3, 0.92, 0.8], em: [0.42, 0.96, 0.95], slumlord: [0.42, 0.92, 0.85], tinkle: [0.42, 0.96, 0.9], golem: [0.5, 0.7, 1], dan: [0.42, 0.95, 0.85], tinman: [0.4, 1.02, 0.78], bunyon: [0.42, 0.98, 0.82], becky: [0.42, 0.94, 0.95], possum: [0.28, 0.9, 0.85] };
+  const PORTRAIT = { karen: [0.42, 0.98, 0.9], pizza: [0.42, 0.84, 0.5], catbear: [0.36, 0.92, 0.85], councilman: [0.42, 0.98, 0.9], prez: [0.42, 0.98, 1.0], gertie: [0.42, 0.78, 1.5], painter: [0.5, 0.86, 0.85], hippo: [0.3, 0.9, 0.85], garf: [0.4, 0.9, 0.95], turkey: [0.36, 0.94, 1.45], chucky: [0.38, 0.95, 0.85], wolfe: [0.3, 0.92, 0.8], em: [0.42, 0.96, 0.95], slumlord: [0.42, 0.92, 0.85], tinkle: [0.42, 0.96, 0.9], golem: [0.5, 0.7, 1], dan: [0.42, 0.95, 0.85], tinman: [0.4, 1.02, 0.78], bunyon: [0.42, 0.98, 0.82], becky: [0.42, 0.94, 0.95], possum: [0.28, 0.9, 0.85] };
   const OUT = KIT.roster(FIGHTERS, BOSSES, { front: FRONT, portrait: PORTRAIT });
   OUT.drawCrown = bigCrown;   // Pizza Royal's crown, also drawn by his Crown Boomerang
   return OUT;
