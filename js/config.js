@@ -158,8 +158,9 @@ window.GAME = {
         fx(f, t) { if (once(f, 'c1', t, 0.1) || once(f, 'c2', t, 0.8) || once(f, 'c3', t, 1.4)) SFX.chirp(); if (Math.random() < 0.05) { const c = fj(f, 'chest'); FX.gib('feather', c[0], c[1], rnd(-60, 60), rnd(-120, -40), { grav: 100, vr: 4, draw: g => R.oval(g, 0, 0, 4, 1.4, '#b0141c', 0, true) }); } } },
       turkey: { fp: t => ({ aL: [0.45, 0.1], aR: [0.45, 0.1], head: Math.sin(t * 6) * 0.2, squat: Math.abs(Math.sin(t * 5)) * 3, jaw: Math.sin(t * 9) > 0.5 ? 0.6 : 0 }),
         fx(f, t) { if (once(f, 'g1', t, 0.2) || once(f, 'g2', t, 1.2)) SFX.yelp(); } },
-      wolfe: { fp: t => t < 1.7 ? ({ jaw: 1, aL: [1.0, 0.5], aR: [1.0, 0.5], hy: -2 }) : ({ jaw: 0.1, aR: [0.45, -3.25], aL: [0.6, -1.5] }),
-        fx(f, t) { if (once(f, 'howl', t, 0.05)) SFX.howl(); if (once(f, 'sniff', t, 1.8)) { SFX.sniff(); const h = fj(f, 'head'); FX.puff(h[0], h[1] + 6, 'rgba(250,250,250,0.9)', 10, 2); } } },
+      // Dogman's howl from Legendary Kombat: head thrown back, jaws open, AROOOOO!, then a sniff
+      wolfe: { fp: t => t < 2.4 ? ({ aR: [0.5, 0.6], aL: [0.5, 0.6], head: -0.45, jaw: t > 0.4 ? 1 : 0 }) : ({ jaw: 0.1, aR: [0.45, -3.25], aL: [0.6, -1.5] }),
+        fx(f, t) { if (once(f, 'howl', t, 0.4)) { SFX.howl(); game.bubbles.push({ str: 'AROOOOO!', x: f.x, y: f.y - hurtH(f) - 20, t: 0, life: 2.0, size: 11, fill: 'white' }); } if (once(f, 'sniff', t, 2.45)) { SFX.sniff(); const h = fj(f, 'head'); FX.puff(h[0], h[1] + 6, 'rgba(250,250,250,0.9)', 10, 2); } } },
       em: { fp: t => t < 1.0 ? ({ squat: 10, head: 0.1, aL: [0.35, -0.35], aR: [0.35, -0.35], spread: 1 }) : ({ aR: [2.95, 0.15], aL: [0.6, -1.5] }),
         fx(f, t) { if (once(f, 'ding', t, 1.05)) SFX.ding(); },
         draw(g, f, t) { if (t < 1.0) return; const h = fj(f, 'handR'); g.save(); g.translate(h[0], h[1] - 8); g.fillStyle = '#6a1420'; g.fillRect(-6, -8, 12, 16); g.fillStyle = '#d8b040'; g.fillRect(-4, -4, 8, 1); g.fillRect(-4, -2, 8, 0.7); g.fillStyle = '#f0e8d0'; g.fillRect(6, -7, 1.4, 14); g.restore(); } },
