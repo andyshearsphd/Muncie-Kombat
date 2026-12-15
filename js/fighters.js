@@ -592,7 +592,7 @@ const ROSTER = (() => {
       eye(g, 9.5, -15, 1.6, st, { animal: 1, iris: '#e8c020', slit: 1, glow: !st.dead, socket: 'rgba(20,10,0,0.4)' });
       if (!st.dead) brow(g, 9.5, -17.4, 5, 0.4, 'rgba(20,12,6,1)', 1.5);
     },
-    proj: { kind: 'howl', name: 'HOWL' }, sp2: { kind: 'blow', name: 'NOSE CANDY' },
+    proj: { kind: 'howlwave', name: 'HOWL' }, sp2: { kind: 'blow', name: 'NOSE CANDY' },
     fatal: { id: 'wolfe', name: 'FULL MOON' }
   };
 
