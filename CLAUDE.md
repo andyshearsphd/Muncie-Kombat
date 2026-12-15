@@ -34,7 +34,7 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 
 - One player against the computer (arcade ladder and single match). No two-player mode.
 - Blood always on. The computer always performs a fatality when it wins.
-- Engine options turned on (`js/config.js`): `difficulty`, `demo: 20`, `spacing: 1.0`, `ladderKeep`, `wordsAtFighter`, `flawlessFull`. Others stay off unless Andy picks them.
+- Engine options turned on (`js/config.js`): `difficulty`, `demo: 20`, `spacing: 1.0`, `ladderKeep`, `wordsAtFighter`, `flawlessFull`, `autoAim` (Dec 14, 2026: strikes aim at foes of other heights). Others stay off unless Andy picks them.
 - Fatality camera push-ins (slow, dramatic) on eight highlights through `pushIn()` at the top of `js/fatalities.js`. More only when Andy asks.
 - Arenas are inspired by the matching Muncie Hippo Hole Patrol locations, redrawn in a dark MK style, not copied.
 - Becky's name is BECKY HACK (the hacked BEC/KY HA/CK spelling was dropped Dec 14, 2026). She is based on Rebecca Hackley (Pimihsaahkwa), a Myaamia woman of the 1820s; keep her portrayal culturally accurate.

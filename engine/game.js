@@ -40,6 +40,8 @@
     closeWin: 15,             // 1.11: the CPU's health under which a CPU match win counts as close (the closeCpuWin pop-in)
     difficulty: false,        // 1.11: true puts an EASY / NORMAL / HARD setting on the title screen
     cpuSkipFatal: 0,          // 1.11: how often a CPU winner just knocks the loser down instead of doing a fatality
+    oneEye: false,
+    bios: false,              // 1.18: true (or { extras, title }) adds a CHARACTERS guide to the ABOUT page; fighters give def.lore or GAME.lore[id] = [real world, in game]            // 1.16: true draws every KIT.humanHead side profile with one eye instead of two (a head's own oneEye wins)
     cpuFumble: 0,             // 1.11: how often a CPU winner dithers until the FINISH moment passes (the cpuMissedFatality pop-in)
     demo: 0,                  // 1.11: seconds on the title screen before a CPU vs CPU demo fight starts (0 = never)
     winPoses: null,           // (kit) => { id: { fp, fx, draw } }: victory poses
@@ -244,6 +246,7 @@
     if (!p.rot && p.lean != null) q.lean = Math.max(-0.5, Math.min(0.42, p.lean));
     return q;
   }
+  const modPose = (f, p) => f.def && f.def.poseMod ? f.def.poseMod(p, f, 'idle') : p;
   function newFighter(def, side) {
     return { def, d: def.dk, side, x: 0, y: FLOOR, vx: 0, vy: 0, face: 1, hp: 100, state: 'idle', st: 0, t: 0, wins: 0, move: null, mt: 0, hitDone: false,
       pose: R.resolve(def.dk, STANCE), target: STANCE, ro: {}, st2: {}, juggle: 0, airAtk: null, spin: 0, wph: 0, hist: [], tok: 'N', bufP: -9, bufK: -9,
@@ -313,8 +316,9 @@
   // any special slot: 'proj' throws the slot's projectile, every other kind is a move from SP2
   function startSpecial(f, sp) {
     f.curSp = sp;
-    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
+    if (sp.kind === 'proj') { const C = sp.proj && G.projectiles[sp.proj.kind]; f.projName = sp.name; startMove(f, C && C.point ? MV.point : C && C.overhand ? MV.overhand : MV.proj); return; }
     const kind = sp.kind, mv = Object.assign({ kind, name: sp.name }, SP2[kind] || SP2.rush, sp.mod || {});
+    if (kind === 'cloud' && G.cloudScale && G.cloudScale !== 1 && mv.box) { const c = G.cloudScale; mv.box = [mv.box[0], mv.box[1] * c, mv.box[2], mv.box[3]]; }
     startMove(f, mv);
     if (kind === 'cloud') SFX.splat();
     if (kind === 'playdead') SFX.thud();
@@ -550,9 +554,12 @@
     if (game.demo && screen === 'play') { endDemo(); SFX.unlock(); return; }
     if ((e.code === 'KeyP' || e.code === 'Escape') && screen === 'play') { paused = !paused; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    // 1.18: up and down step through the character guide, keeping the pick in view; Escape goes back
+    if (screen === 'bios') { const n = bioList().length; if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { bioPick = (bioPick + (e.code === 'ArrowUp' ? n - 1 : 1)) % n; bioScroll = Math.min(bioPick * BIO_ROW, Math.max(bioScroll, (bioPick + 1) * BIO_ROW - bioListH())); SFX.blip(); } if (e.code === 'Escape') screen = 'about'; SFX.unlock(); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && screen !== 'play') uiKey();
     SFX.unlock();
   });
+  window.addEventListener('wheel', e => { if (screen === 'bios') { bioScroll += e.deltaY * 0.5; e.preventDefault(); } }, { passive: false });
   window.addEventListener('keyup', e => keys.delete(e.code));
 
   const elControls = document.getElementById('controls');
@@ -592,9 +599,11 @@
       for (const h of hits) { if (h === 'P') press.P = true; if (h === 'K') press.K = true; }
       if (hits.length) { elBtn[hits[0]].classList.add('down'); return; }
     }
+    if (screen === 'bios' && bioStart(id, x, y)) return;
     uiTap(x, y);
   }
   function pressMove(id, x, y) {
+    if (screen === 'bios' && bioMove(id, x, y)) return;
     if (id === stickId) { moveStick(x, y); return; }
     const t = touches.get(id);
     if (t) {
@@ -604,6 +613,7 @@
     }
   }
   function pressEnd(id) {
+    if (screen === 'bios' && bioEnd(id)) return;
     if (id === stickId) { stickId = null; stickVec = [0, 0]; setKnob(0, 0); placeStick(...defaultStickPos()); }
     touches.delete(id);
   }
@@ -647,8 +657,14 @@
   }
   function motion(f, seq, win = 0.75) {
     let idx = 0, need = false;
-    for (const e of f.hist) {
-      if (game.time - e.t > win) continue;
+    const H = f.hist;
+    for (let i = 0; i < H.length; i++) {
+      const e = H[i];
+      // 1.24: a held DOWN counts until it was let go, not from when it was first pressed, so crouching for a while before
+      // rolling to forward or back still reads as DOWN, FORWARD (other directions keep timing from the press, so a long
+      // walk forward never turns into a double tap)
+      const endT = e.k.includes('D') && i + 1 < H.length ? H[i + 1].t : e.t;
+      if (game.time - endT > win) continue;
       const L = seq[idx];
       if (need) { if (!e.k.includes(L)) need = false; continue; }
       if (e.k.includes(L)) { idx++; if (idx === seq.length) return true; if (seq[idx] === L) need = true; }
@@ -692,9 +708,12 @@
     if (c.P) {
       if (!f.def.noMatrix && motion(f, ['F', 'F'], 0.6)) { f.hist = []; startMove(f, MV.brawl); f.flN = -1; f.matrix = 1.3; game.slow = Math.max(game.slow || 0, 0.45); SFX.gong(); return; }
       if (D) { startMove(f, MV.upper); return; }
+      // 1.17: def.kickOnly (no arms): the punch button kicks too, a roundhouse when pressed with a direction
+      if (f.def.kickOnly) { startMove(f, F || B ? MV.round : MV.kick); return; }
       if ((F || B) && Math.abs(o.x - f.x) < 44 * f.d.k && grounded(o) && !invuln(o) && o.state !== 'dizzy') { startMove(f, F ? MV.grab : MV.wad); return; }
       f.jabAlt = game.time - (f.lastJab || 0) < 0.5 ? 1 - f.jabAlt : 0; f.lastJab = game.time;
-      startMove(f, f.jabAlt ? MV.jab2 : MV.jab); return;
+      // 1.21: def.weapon (a weapon always in the front hand): every punch is a swing of that hand
+      startMove(f, f.jabAlt && !f.def.weapon ? MV.jab2 : MV.jab); return;
     }
     if (c.K) {
       if (!f.def.noMatrix && motion(f, ['B', 'B'], 0.9)) { f.hist = []; startWallrun(f); return; }
@@ -727,6 +746,8 @@
   function ai(f, o, dt) {
     const c = f.cpu, lv = c.lvl;
     const out = { tok: 'N', P: false, K: false, B: false };
+    // 1.23: aiStyle.dummy, a practice dummy: never moves, attacks or blocks, just stands and takes it
+    if ((f.def.aiStyle || {}).dummy) return out;
     const dx = o.x - f.x, dist = Math.abs(dx);
     const fwd = Math.sign(dx) * f.face >= 0 ? 'F' : 'B';
     if (game.phase === 'finish' && game.winner === f) {
@@ -1087,7 +1108,9 @@
     if (k === 'playdead' && f.mt >= su && !m.sprung) { m.sprung = 1; SFX.hiss(); f.vx = f.face * 120; }
     if (k === 'playdead' && f.mt >= su && f.mt < su + ac) f.x += f.face * 260 * dt;
     if (k === 'cloud' && f.mt > su && f.mt < su + ac) {
-      for (let i = 0; i < 3; i++) FX.puff(f.x + f.face * rnd(20, 70) * f.d.k, f.y - rnd(40, 95) * f.d.k, pick(['rgba(200,220,240,0.6)', 'rgba(120,180,230,0.5)', 'rgba(230,200,90,0.5)']), 1, 5);
+      // 1.24: GAME.cloudScale spreads the cloud (and its reach, see startSpecial) farther out
+      const cs = G.cloudScale || 1;
+      for (let i = 0; i < 3 * cs; i++) FX.puff(f.x + f.face * rnd(20, 70 * cs) * f.d.k, f.y - rnd(40, 95) * f.d.k, pick(['rgba(200,220,240,0.6)', 'rgba(120,180,230,0.5)', 'rgba(230,200,90,0.5)']), 1, 5);
     }
     if (m.box && k !== 'flurry' && k !== 'brawl' && k !== 'kipup' && !f.hitDone && f.mt >= su && f.mt <= su + ac && (k !== 'leap' || f.vy > -60)) tryHit(f, o, m);
     if (f.mt >= su + ac + rc) {
@@ -1134,12 +1157,47 @@
   }
   const BRAWL_FIN = { dmg: 10, box: [0, 52, 30, 116], fx: 'knock', vy: -340, vx: 560, spin: 0, snd: 'big', nocap: 1 };
   const FLURRY_FIN = { dmg: 6, box: [0, 50, 30, 112], fx: 'knock', vy: -300, vx: 250, spin: 0, snd: 'big', paper: 1, nocap: 1 };
+  // ---------- 1.21 automatic aim (GAME.autoAim) ----------
+  // A strike that would miss the foe's standing body over or under it is turned toward it (standing height, so ducking
+  // still slips high strikes). The arm or leg turns about its shoulder or hip to get there.
+  const AIM_KEY = { handFx: 'aF', handF: 'aF', handBx: 'aB', handB: 'aB', toeF: 'lF' };
+  function strikePose(f, m) { return m.keys ? R.track(f.d, m.keys, m.t[0] + m.t[1] * 0.5) : m.pose || null; }
+  function aimMove(f) {
+    const m = f.move, o = f === p1 ? p2 : p1;
+    f.aim = null;
+    if (f.state !== 'attack' || !m || !m.limb || m.air || !AIM_KEY[m.limb] || !o || f.def.chair || f.y < FLOOR - 1) return;
+    const sp0 = strikePose(f, m); if (!sp0) return;
+    const pose = R.resolve(f.d, f.def.poseMod ? f.def.poseMod(sp0, f, 'attack') : sp0); if (pose.rot) return;
+    const key = AIM_KEY[m.limb], J = R.solve(f.d, pose);
+    const root = key === 'lF' ? J.hip : key === 'aF' ? J.AF.s0 : J.AB.s0, tipW = R.jointWorld(f, pose, m.limb);
+    const tip = [(tipW[0] - f.x) * f.face, tipW[1] - f.y];
+    const hF = hurtH(f), hO = o.def.chair ? hurtH(o) : (o.d.thigh + o.d.shin) * 0.96 + o.d.torso + o.d.neck + 16 * o.d.k;
+    // a strike that already lands somewhere on the foe's standing body is left alone; one that would pass over or under is turned
+    // to the nearest part of the body, scaled from where it would hit a foe of the attacker's own height
+    const h0 = -tip[1]; if (h0 >= hO * 0.1 && h0 <= hO * 0.9) return;
+    const want = clamp(h0 * hO / hF, hO * 0.1, hO * 0.9), ty = -want;   // height above the floor, as a local y
+    const dx = tip[0] - root[0], dy = tip[1] - root[1], L = Math.hypot(dx, dy);
+    const dy2 = clamp(ty - root[1], -L * 0.97, L * 0.97);
+    const a0 = Math.atan2(dx, dy), a1 = Math.atan2(Math.sqrt(L * L - dy2 * dy2) * Math.sign(dx || 1), dy2);
+    const d = clamp(a1 - a0, -1.1, 1.1);
+    if (Math.abs(d) > 0.02) f.aim = { key, d };
+  }
+  function aimPose(f, p) {
+    const q = R.resolve(f.d, p), a = f.aim, v = q[a.key];
+    if (!v) return q;
+    return Object.assign({}, q, { [a.key]: [v[0] + a.d, v[1]] });
+  }
   // body targets for contact checks, built from the defender's current pose
   const TGT = [['head', 10], ['chest', 12], ['belly', 12], ['hip', 11], ['kneeF', 7], ['kneeB', 7], ['footF', 6], ['footB', 6]];
-  function contact(f, o, m) {
-    const pose = m.keys ? R.track(f.d, m.keys, f.mt) : m.pose || f.pose;
-    const sp = R.jointWorld(f, pose, m.limb), k = f.d.k, ok = o.d.k;
+  // 1.24: an aimed strike also counts if the plain, unaimed strike would have landed, so aiming never costs reach
+  function contact(f, o, m) { return contact1(f, o, m, true) || (!!f.aim && contact1(f, o, m, false)); }
+  function contact1(f, o, m, useAim) {
+    let pose = m.keys ? R.track(f.d, m.keys, f.mt) : m.pose || f.pose;
+    if (useAim && f.aim && (m.keys || m.pose)) pose = aimPose(f, pose);
+    let sp = R.jointWorld(f, pose, m.limb); const k = f.d.k, ok = o.d.k;
     const base = R.jointWorld(f, pose, m.limb === 'toeF' ? 'kneeF' : m.limb === 'handBx' ? 'elbowB' : 'elbowF');
+    // 1.21: def.weapon.reach lengthens a punch by the weapon in that hand
+    if (f.def.weapon && m.limb === 'handFx' && f.def.weapon.reach) { const dx = sp[0] - base[0], dy = sp[1] - base[1], l = Math.hypot(dx, dy) || 1; sp = [sp[0] + dx / l * f.def.weapon.reach * k, sp[1] + dy / l * f.def.weapon.reach * k]; }
     let best = null, bd = 1e9;
     const vx = sp[0] - base[0], vy = sp[1] - base[1], vl = vx * vx + vy * vy || 1;
     for (const [j, r] of TGT) {
@@ -1180,6 +1238,8 @@
     const facing = Math.sign(f.x - o.x) === o.face || Math.abs(f.x - o.x) < 3;
     const blocked = (o.state === 'block' || o.state === 'cblock') && facing && !(m.low && o.state === 'block' && false);
     applyHit(f, o, m, blocked, cx, cy);
+    // 1.25: mod.onHit(f, o, x, y, blocked) runs when a special's hit lands (a chair shattering, a bottle breaking)
+    if (m.onHit) m.onHit(f, o, cx, cy, blocked);
     if (!blocked && (m.kind === 'flurry' || m.paper)) { const w = o.st2.wounds || (o.st2.wounds = []); if (w.length < 24) w.push({ j: pick(['head', 'chest', 'chest', 'belly', 'armF']), dx: rnd(-4, 8), dy: rnd(-6, 6), r: 0.9, a: rnd(0, 3), drip: rnd(3, 8) }); FX.spark(cx, cy, '#fffbe8', 4); }
     if (m.kind === 'rush' || m.kind === 'roll' || m.kind === 'slide') { f.mt = m.t[0] + m.t[1]; f.vx = -f.face * 60; }
   }
@@ -1189,6 +1249,8 @@
     const sp = (f.curSp && f.curSp.kind === 'proj' && f.curSp.proj) || f.def.proj, kind = sp.kind, k = f.d.k;
     const base = { o: f, kind, x: f.x + f.face * 32 * k, y: FLOOR - 78 * k, vx: f.face * 270, vy: 0, t: 0, w: 12, h: 10, dmg: 9, grav: 0 };
     const C = G.projectiles[kind];
+    // 1.21: C.from names a joint ('head', 'handF'...) the projectile leaves from, such as glowing eyes
+    if (C && C.from) { const j = R.jointWorld(f, f.pose, C.from); base.x = j[0] + f.face * 4 * k; base.y = j[1]; }
     if (C) { spawnCustom(f, sp, C, base); return; }
     SFX.proj();
     const list = [];
@@ -1209,20 +1271,37 @@
     else if (kind === 'teeth') { for (const v of [-55, 0, 55]) list.push(Object.assign({}, base, { vy: v, vx: f.face * 320, dmg: 4, w: 6, h: 5 })); }
     else if (kind === 'poop') list.push(Object.assign(base, { y: FLOOR - 52, vy: -120, grav: 300, vx: f.face * 250 }));
     else list.push(base);
-    for (const p of list) projs.push(p);
+    for (const p of list) { projFit(p, f, f === p1 ? p2 : p1); projs.push(p); }
     f.projOut = 1.4;
+  }
+  // 1.21: GAME.projScale draws thrown things bigger (hit size too). GAME.autoAim sends a straight shot at the foe's
+  // body: the height it would hit a foe of the thrower's own height, scaled to the foe, kept high enough that ducking clears it
+  function projFit(p, f, o) {
+    const ps = G.projScale || 1; if (ps !== 1) { p.w *= ps; p.h *= ps; p.ps = ps; }
+    if (!G.autoAim || !o || p.low || p.sky || p.spread || (p.C && (p.C.sky || p.C.noAim || p.C.spread || p.C.boomerang && p.grav))) return;
+    const hF = hurtH(f), hO = (o.def.chair ? hurtH(o) : (o.d.thigh + o.d.shin) * 0.96 + o.d.torso + o.d.neck + 16 * o.d.k);
+    if (p.grav) {
+      // a lob: pick the upward throw that comes down through the foe's chest where they stand now
+      const dx = Math.abs(o.x - p.x), sp = Math.abs(p.vx); if (!sp || dx < 20) return;
+      const t = dx / sp, yT = o.y - hO * 0.6, vy = (yT - p.y - 0.5 * p.grav * t * t) / t;
+      if (vy > -900 && vy < 300) p.vy = vy;
+      return;
+    }
+    if (p.vy) return;
+    const want = clamp((FLOOR - p.y) * hO / hF, hO * 0.62 + p.h + 3, hO * 0.95);
+    p.aimY = FLOOR - want;
   }
   // game-defined projectiles: GAME.projectiles[kind] = { speed, vy, grav, dmg, w, h, y, low, trip, blind, slow, push, launch: [vx, vy], fx,
   //   life, bounce, spread: [vy...], burst: { n, gap }, sky: { count, spread, delay, gap, speed }, boomerang, fire, ghost, cool, sfx, hitSfx, word, draw(g, p, s, t) }
   function spawnCustom(f, sp, C, base) {
     const o = f === p1 ? p2 : p1, k = f.d.k, list = [];
     const one = x => Object.assign({}, base, { C, vx: f.face * (C.speed != null ? C.speed : 270), vy: C.vy || 0, grav: C.grav || 0, dmg: C.dmg != null ? C.dmg : 9, w: C.w || 10, h: C.h || 8,
-      y: C.y != null ? FLOOR - C.y * k : base.y, low: C.low ? 1 : 0, trip: C.trip, blind: C.blind, slow: C.slow, push: C.push, life: C.life, delay: 0 }, x);
+      y: C.y != null && !C.from ? FLOOR - C.y * k : base.y, low: C.low ? 1 : 0, trip: C.trip, blind: C.blind, slow: C.slow, push: C.push, life: C.life, delay: 0 }, x);
     if (C.sky) { const n = C.sky.count || 1; for (let i = 0; i < n; i++) list.push(one({ x: o.x + (i - (n - 1) / 2) * (C.sky.spread || 44) + rnd(-10, 10), y: -30, vx: 0, vy: C.sky.speed || 560, grav: 0, delay: (C.sky.delay != null ? C.sky.delay : 0.35) + i * (C.sky.gap || 0.16), sky: 1 })); }
-    else if (C.spread) for (const v of C.spread) list.push(one({ vy: v }));
+    else if (C.spread) for (const v of C.spread) list.push(one({ vy: v, spread: 1 }));
     else if (C.burst) for (let i = 0; i < C.burst.n; i++) list.push(one({ delay: i * C.burst.gap, vy: C.burst.jitter ? rnd(-C.burst.jitter, C.burst.jitter) : (C.vy || 0) }));
     else list.push(one({}));
-    for (const p of list) projs.push(p);
+    for (const p of list) { p.delay0 = p.delay; projFit(p, f, o); projs.push(p); }
     if (C.sfx && SFX[C.sfx]) SFX[C.sfx](); else SFX.proj();
     f.projOut = C.cool || 1.4;
   }
@@ -1241,6 +1320,7 @@
       // 1.10: linger: n keeps a projectile on screen n seconds after it hits or lands (a beam that holds on its target)
       if (p.dieAt != null) { if (p.t >= p.dieAt) p.dead = true; continue; }
       p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.aimY != null) p.y += (p.aimY - p.y) * Math.min(1, dt * 9);
       if (p.y > FLOOR - 4 && p.grav) { p.y = FLOOR - 4; p.vy = -Math.abs(p.vy) * (p.C && p.C.bounce != null ? p.C.bounce : 0.4); }
       if (p.C) {
         if (p.C.fire && Math.random() < 0.8) FX.fire(p.x - Math.sign(p.vx || 1) * 4, p.y, 1, 0.6);
@@ -1251,8 +1331,12 @@
       if (p.kind === 'hellfire' || p.kind === 'bball') FX.fire(p.x - Math.sign(p.vx) * 4, p.y, 1, 0.7);
       if (p.kind === 'wave' && Math.random() < 0.7) FX.puff(p.x, FLOOR - 4, 'rgba(120,170,210,0.6)', 1, 2);
       const v = p.o === p1 ? p2 : p1;
-      const box = { x0: p.x - p.w, x1: p.x + p.w, y0: p.y - p.h, y1: p.y + p.h };
-      if (dodging(v) && v.move.kind === 'bdodge' && overlap(box, hurtbox(v))) v.dodged = true;
+      // 1.24: track: a falling shot follows the foe across the floor; hitscan: a sure shot that jumping or ducking can't
+      // escape (only its sideways reach counts), though a block still blocks it
+      if (p.C && p.C.track && p.sky && !p.hitV) p.x += clamp(v.x - p.x, -260 * dt, 260 * dt);
+      const sure = p.C && p.C.hitscan;
+      const box = sure ? { x0: p.x - p.w, x1: p.x + p.w, y0: -999, y1: 999 } : { x0: p.x - p.w, x1: p.x + p.w, y0: p.y - p.h, y1: p.y + p.h };
+      if (!sure && dodging(v) && v.move.kind === 'bdodge' && overlap(box, hurtbox(v))) v.dodged = true;
       if (parrying(v) && !p.sky && overlap(box, hurtbox(v)) && Math.sign(p.x - v.x) === v.face) {
         // knocked straight back the way it came
         p.o = v; p.vx = -p.vx * 1.15; p.back = false; p.hitV = false; if (p.C) p.C = Object.assign({}, p.C, { boomerang: false });
@@ -1285,14 +1369,28 @@
     for (const p of projs) if (p.dead) p.o.projOut = Math.min(p.o.projOut, 0.25);
     projs = projs.filter(p => !p.dead);
   }
+  // 1.24: the shared sound-wave look for shouts, howls and whistles (projectile option wave: true or 'r,g,b'): rings of sound
+  // rolling forward, the lead ring biggest and brightest, that hit once
+  function soundWaves(g, s, t, rgb, sc = 1) {
+    for (let i = 0; i < 5; i++) {
+      const r = (7 + i * 4.5 + Math.sin(t * 22 + i) * 1.4) * sc, a = 0.85 - i * 0.15;
+      g.strokeStyle = `rgba(${rgb},${a})`; g.lineWidth = (2.2 - i * 0.25) * Math.max(1, sc * 0.8);
+      g.beginPath(); g.arc(-s * i * 6 * sc, 0, r, s > 0 ? -1.15 : PI - 1.15, s > 0 ? 1.15 : PI + 1.15); g.stroke();
+    }
+    g.fillStyle = `rgba(${rgb},0.18)`; g.beginPath(); g.ellipse(4 * s * sc, 0, 7 * sc, 12 * sc, 0, 0, PI * 2); g.fill();
+  }
   function drawProj(g, p) {
     const s = Math.sign(p.vx) || 1, t = p.t;
+    // 1.24: C.preDraw(g, p, u) draws a sky shot on its way up before it falls (u runs 0 to 1 over the delay)
+    if (p.delay > 0 && p.C && p.C.preDraw) { p.C.preDraw(g, p, 1 - p.delay / (p.delay0 || 1)); return; }
     if (p.delay > 0) { if (p.sky && p.C.warn !== false) { g.fillStyle = `rgba(255,40,20,${0.3 + Math.sin(game.time * 30) * 0.2})`; g.beginPath(); g.ellipse(p.x, FLOOR, 12, 3, 0, 0, PI * 2); g.fill(); } return; }
     if (p.C) {
       if (p.C.ghost) { drawSil(g, p.o, p.x, FLOOR, s, PS.rush(t * 22), p.C.ghost === true ? '#30ff80' : p.C.ghost, 0.55); return; }
-      g.save(); g.translate(p.x, p.y); if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
+      g.save(); g.translate(p.x, p.y); if (p.ps) g.scale(p.ps, p.ps);
+      if (p.C.wave) soundWaves(g, s, t, p.C.wave === true ? '230,220,255' : p.C.wave, p.h / 14);
+      if (p.C.draw) p.C.draw(g, p, s, t, R); g.restore(); return;
     }
-    g.save(); g.translate(p.x, p.y); g.scale(1.4, 1.4);
+    g.save(); g.translate(p.x, p.y); g.scale(1.4 * (p.ps || 1), 1.4 * (p.ps || 1));
     switch (p.kind) {
       case 'poop': R.ball(g, 0, 3, 5, '#5a3a1a'); R.ball(g, 0, -1, 4, '#6a4422'); R.ball(g, 0.5, -4.5, 2.5, '#7a5028'); g.fillStyle = 'rgba(120,140,40,0.6)'; for (let i = 0; i < 3; i++) g.fillRect(-s * (6 + i * 4), -6 + Math.sin(t * 20 + i) * 3, 2, 2); break;
       case 'knife': g.rotate(t * 22 * s); R.poly(g, [[-8, -1.5], [8, 0], [-8, 1.5]], '#d8dce4'); g.fillStyle = '#6a4a2a'; g.fillRect(-11, -1.6, 4, 3.2); break;
@@ -1395,9 +1493,21 @@
     }
     return STANCE;
   }
+  const WING_MOVES = ['leap', 'rise', 'wallrun', 'fly', 'hover', 'dive', 'burrow'];
+  function wingOpenOf(f, dt) {
+    if (!f.def.backWings) return 0;
+    if (f.state === 'script') return f.st2.wingOpen || 0;
+    const m = f.move, open = f.state === 'jump' || f.state === 'air' || f.state === 'win' || (f.state === 'attack' && m && (m.air || m.airborne || (f.def.wingMoves || WING_MOVES).includes(m.kind)));
+    f.wingOpen = (f.wingOpen || 0) + ((open ? 1 : 0) - (f.wingOpen || 0)) * Math.min(1, dt * 10);
+    return f.wingOpen;
+  }
   function updatePose(f, dt) {
     let tgt = targetPose(f);
     if (f.def.chair) tgt = chairPose(f, tgt);
+    // 1.17: def.poseMod(pose, f, state) rewrites any pose (four-legged fighters drop to all fours, for one)
+    if (f.def.poseMod) tgt = f.def.poseMod(tgt, f, f.state);
+    // 1.21: GAME.autoAim turns the striking arm or leg toward the foe
+    if (G.autoAim) { aimMove(f); if (f.aim) tgt = aimPose(f, tgt); }
     const fast = f.state === 'air' || f.state === 'held' || f.state === 'script' || f.state === 'jump' || f.state === 'hit';
     const snap = f.snapPose || (f.state === 'attack' && f.move && (f.move.keys || f.move.kind === 'flurry' || f.move.kind === 'wallrun')) || f.state === 'air' || (f.state === 'jump' && f.airAtk === MV.hang);
     const rate = snap ? 1 : Math.min(1, dt * (fast ? 40 : 24));
@@ -1408,7 +1518,14 @@
     while (tr.rot - f.pose.rot < -PI) f.pose.rot -= 2 * PI;
     f.pose = R.lerp(f.d, f.pose, tr, rate);
     f.st2 = Object.assign(f.st2 || {}, {
-      move: f.state === 'attack' && f.move ? (f.move.kind || null) : null, mname: f.state === 'attack' && f.move ? f.move.name : null,
+      // 1.19: a projectile special now reports st.move 'proj' and the special's name, so hand hooks can draw the weapon that fires it
+      // 1.22: wingOpen eases toward 1 in the air, in the win pose and in flying moves, toward 0 otherwise (for def.backWings)
+      wingOpen: wingOpenOf(f, dt),
+      move: f.state === 'attack' && f.move ? (f.move.kind || (f.move.spawn ? 'proj' : null)) : null, mname: f.state === 'attack' && f.move ? (f.move.name || (f.move.spawn ? f.projName : null)) : null,
+      // 1.21: limb is the striking limb of the move ('handFx', 'toeF' and so on), mts its timing [startup, active, recovery]
+      limb: f.state === 'attack' && f.move ? f.move.limb || null : null,
+      // 1.25: hitDone is true once this move's hit has landed
+      hitDone: f.state === 'attack' && !!f.hitDone, mts: f.state === 'attack' && f.move ? f.move.t : null,
       mt: f.mt, wheel: f.x / (f.d.shin * 0.55), slow: f.slowT > 0, wounds: f.st2.wounds || [],
       t: f.t, dead: f.dead && f.state !== 'script' ? true : f.st2.dead, hurt: ['hit', 'air', 'down'].includes(f.state) && !f.dead,
       claws: f.state === 'attack', axe: f.state === 'script' ? f.st2.axe : false,
@@ -1613,12 +1730,14 @@
     if (!gcv) { gcv = document.createElement('canvas'); gcv.width = 360; gcv.height = 320; gg2 = gcv.getContext('2d'); }
     gg2.setTransform(1, 0, 0, 1, 0, 0); gg2.globalCompositeOperation = 'source-over'; gg2.clearRect(0, 0, 360, 320);
     gg2.setTransform(1, 0, 0, 1, 180 - x, 250 - y);
-    R.draw(gg2, { def: f.def, d: f.d, x, y, face, t: f.t, st: f.st2 }, f.def.chair ? chairPose(f, pose) : pose, { noWounds: true });
+    R.draw(gg2, { def: f.def, d: f.d, x, y, face, t: f.t, st: f.st2 }, modPose(f, f.def.chair ? chairPose(f, pose) : pose), { noWounds: true });
     gg2.setTransform(1, 0, 0, 1, 0, 0); gg2.globalCompositeOperation = 'source-in'; gg2.fillStyle = col; gg2.fillRect(0, 0, 360, 320);
     g.globalAlpha = alpha; g.drawImage(gcv, x - 180, y - 250); g.globalAlpha = 1;
   }
-  function drawFighter(g, f) {
-    drawGhosts(g, f);
+  // 1.19: wingsBehind fighters fly with their wings drawn first, behind both fighters, so no wing covers a punch
+  const wingPass = f => f.def.wingsBehind && f.def.wings && !f.hidden && !(f.state === 'win' && f.def.front && winT(f) >= TURN) && !(f.def.vanish && f.state === 'script' && f.ro.gone);
+  function drawFighter(g, f, wingsOnly) {
+    if (!wingsOnly) drawGhosts(g, f);
     if (f.hidden) return;
     if (f.def.vanish && f.state === 'script' && f.ro.gone) return;
     g.save();
@@ -1626,10 +1745,14 @@
     if (f.flashT > 0) g.globalAlpha = 0.7;
     if (f.alpha != null && f.alpha < 1) g.globalAlpha = Math.max(0.05, f.alpha);
     // shadow
-    if (!f.ro.noShadow) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(f.x, FLOOR + 1, halfW(f) * 1.4 * (1 - Math.min(0.6, (FLOOR - f.y) / 200)), 3.5, 0, 0, PI * 2); g.fill(); }
+    if (!f.ro.noShadow && !wingsOnly) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(f.x, FLOOR + 1, halfW(f) * 1.4 * (1 - Math.min(0.6, (FLOOR - f.y) / 200)), 3.5, 0, 0, PI * 2); g.fill(); }
     const ro = Object.assign({}, f.ro);
     if (f.ro.scale) ro.scale = f.ro.scale;
-    const fx = f.x + (f.ro.dx || 0), fy = f.y + (f.ro.dy || 0);
+    const wp = wingPass(f);
+    if (wingsOnly) ro.wingsOnly = true; else if (wp) ro.noWings = true;
+    // 1.17: def.hover = px floats the drawn fighter above the floor with a slow bob (the shadow stays down)
+    const hov = f.def.hover && !f.ro.flat ? f.def.hover * f.d.k * (1 + Math.sin(f.t * 2.4) * 0.18) : 0;
+    const fx = f.x + (f.ro.dx || 0), fy = f.y + (f.ro.dy || 0) - hov;
     const spun = f.state === 'attack' && f.move === MV.round && f.mt > 0.05 && f.mt < 0.13;
     const wt = f.state === 'win' && f.def.front ? winT(f) : -1;
     // the turn: a little hop, a snap to face the camera, and a motion smear over the switch
@@ -1645,9 +1768,10 @@
       // scripted moves are digitized every frame; in a fatality only the fighter performing it is
       const every = (game.phase === 'fatality' ? f === game.winner : f.state === 'script') ? 1 : 2, ph = f === p2 ? 1 : 0;
       R.digi(g, fx, fy + hop, gg => R.draw(gg, { def: f.def, d: f.d, x: fx, y: fy + hop, face: spun ? -f.face : f.face, t: f.t, st: f.st2 }, f.pose, ro),
-        { cache: f.dcache, every, phase: ph, box: [50, 20, 280, 310],
+        { cache: wingsOnly ? (f.wcache || (f.wcache = {})) : f.dcache, every, phase: ph, box: [50, 20, 280, 310],
           tint: f.ro.ash ? [0.3, 0.3, 0.32] : f.ro.char ? [0.45, 0.35, 0.3] : f.slowT > 0 ? [0.78, 0.92, 1.25] : f.mirror ? [0.62, 0.66, 0.85] : null });
     }
+    if (wingsOnly) { g.restore(); return; }
     // the wounded keep bleeding
     if (!f.hidden && f.hp < 70 && Math.random() < (1 - f.hp / 70) * 0.25 && f.state !== 'script') { const hp = R.jointWorld(f, f.pose, Math.random() < 0.5 ? 'head' : 'chest'); FX.blood(hp[0], hp[1], 1, 0, 0.15); }
     if (f.blind > 0 && f.state === 'hit') {
@@ -1697,6 +1821,7 @@
     FX.drawDecals(g);
     FX.drawProps(g, 'back');
     const rk = f => (f.ro.top ? 2 : 0) + (f.state === 'attack' ? 1 : 0), order = [p1, p2].sort((a, b) => rk(a) - rk(b));
+    for (const f of order) if (wingPass(f)) drawFighter(g, f, true);
     for (const f of order) drawFighter(g, f);
     FX.drawGibs(g);
     for (const p of projs) drawProj(g, p);
@@ -1751,7 +1876,7 @@
       const def = P0.fighter && ROSTER.ALL[P0.fighter];
       if (P0.roll && def) {
         const x = -60 + 130 * u, y = H - 6;
-        R.digi(ctx, x, y, gg => { gg.save(); gg.translate(x, y); gg.scale(0.62, 0.62); gg.translate(-x, -y); const fk = { def, d: def.dk, x, y, face: 1, t: game.time, st: {} }; R.draw(gg, fk, def.chair ? chairPose(fk, PS.stance(game.time)) : PS.stance(game.time)); gg.restore(); }, { box: [60, 10, 160, 200] });
+        R.digi(ctx, x, y, gg => { gg.save(); gg.translate(x, y); gg.scale(0.62, 0.62); gg.translate(-x, -y); const fk = { def, d: def.dk, x, y, face: 1, t: game.time, st: {} }; R.draw(gg, fk, modPose(fk, def.chair ? chairPose(fk, PS.stance(game.time)) : PS.stance(game.time))); gg.restore(); }, { box: [60, 10, 160, 200] });
         TXT.draw(ctx, P0.text, x + 36, H - 112, { size: P0.size || 16, align: 'left', fill: P0.fill || 'gold' });
       } else if (!def && !P0.head) {
         // just the word, slammed across the middle of the screen
@@ -1894,9 +2019,95 @@
     const bw = Math.max(...L.ops.map(o => o.x + (o.w || 0))), bx = (W - bw) / 2, by = top + Math.max(0, (maxH - (L.h - L.size * 0.35)) / 2);
     for (const o of L.ops) TXT.draw(g, o.s, bx + o.x, by + o.y, { size: L.size, fill: o.em ? 'gold' : 'white', italic: false });
     uiButton('BACK', 4, H - 25, 52, 21, () => { screen = 'title'; }, 'gold', 11);
+    // 1.18: GAME.bios turns on a CHARACTERS button that opens the character guide
+    if (G.bios) uiButton('CHARACTERS', W - 104, H - 25, 100, 21, () => { SFX.gong(); bioPick = bioPick || 0; screen = 'bios'; }, 'gold', 11);
     // 1.12.6: GAME.about.link = { label, url }: a button at the bottom that opens the link in a new tab
     if (A.link) { const lw = Math.max(120, TXT.width(g, A.link.label, 11) + 24); uiButton(A.link.label, (W - lw) / 2, H - 25, lw, 21, () => { SFX.blip(); window.open(A.link.url, '_blank', 'noopener'); }, 'fire', 11); }
     grit();
+  }
+  // ---------- 1.18: the character guide (GAME.bios) ----------
+  // A scrolling list of every fighter and boss down the left, alphabetical; tap a name to see its portrait, its full
+  // body and two sentences: def.lore (or GAME.lore[id]) = [the real-world story, the fighter in this game]. GAME.bios = true, or
+  // { extras: true } to list the single-match extras too, { title } to rename the page, { sort: 'last' } for last names.
+  let bioPick = 0, bioScroll = 0, bioDrag = null;
+  const BIO_ROW = 17, BIO_LIST = { x: 4, y: 8, w: 124 };
+  // 1.19: the phone's safe-area insets (a notch or camera cutout) in canvas units, read through a hidden probe
+  const safeProbe = document.createElement('div');
+  safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);';
+  document.body.appendChild(safeProbe);
+  function safeInsets() { const cs = getComputedStyle(safeProbe), r = cv.getBoundingClientRect(), k = r.width ? W / r.width : 1; return [Math.max(0, (parseFloat(cs.paddingLeft) || 0) - r.left) * k, Math.max(0, (parseFloat(cs.paddingRight) || 0) - (window.innerWidth - r.right)) * k]; }
+  function bioList() {
+    const o = typeof G.bios === 'object' ? G.bios : {};
+    const all = ROSTER.FIGHTERS.concat(ROSTER.BOSSES || [], o.extras ? ROSTER.EXTRAS || [] : []);
+    // o.sort = 'last' files people under their last name (suffixes like III and JR. skipped); def.sortName overrides
+    const key = d => d.sortName || (o.sort === 'last' ? (d.name.split(' ').filter(w => !/^(I+|IV|V|JR\.?|SR\.?)$/.test(w)).pop() || d.name) + ' ' + d.name : d.name);
+    return all.slice().sort((a, b) => key(a).localeCompare(key(b)));
+  }
+  const bioListH = () => H - BIO_LIST.y - 32;
+  function bioClamp(n) { return Math.max(0, Math.min(bioScroll, n * BIO_ROW - bioListH())); }
+  function bioWrap(g, str, size, maxW) { const out = []; let line = ''; for (const wd of (str || '').split(' ')) { const tr = line ? line + ' ' + wd : wd; if (line && TXT.width(g, tr, size) > maxW) { out.push(line); line = wd; } else line = tr; } if (line) out.push(line); return out; }
+  function renderBios() {
+    elControls.classList.remove('on'); elPause.classList.remove('on');
+    bgDark(); ui = [];
+    // the list keeps clear of a notch on either side (phones can be turned either way): the larger inset, at least 22
+    const ins = safeInsets(), gap = Math.max(22, ins[0], ins[1]); BIO_LIST.x = gap;
+    const g = ctx, t = game.time, list = bioList(), L = BIO_LIST, lh = bioListH();
+    if (bioPick >= list.length) bioPick = 0;
+    bioScroll = bioClamp(list.length);
+    const o = typeof G.bios === 'object' ? G.bios : {};
+    // the list: a dark well with the names, the chosen one lit, clipped so it scrolls under its edges
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(L.x, L.y, L.w, lh); g.strokeStyle = '#6a4a20'; g.lineWidth = 1; g.strokeRect(L.x + 0.5, L.y + 0.5, L.w - 1, lh - 1);
+    g.save(); g.beginPath(); g.rect(L.x, L.y, L.w, lh); g.clip();
+    list.forEach((def, i) => {
+      const y = L.y + i * BIO_ROW - bioScroll; if (y < L.y - BIO_ROW || y > L.y + lh) return;
+      if (i === bioPick) { g.fillStyle = 'rgba(150,20,16,0.85)'; g.fillRect(L.x + 1, y + 1, L.w - 2, BIO_ROW - 2); }
+      let sz = 9; while (sz > 6 && TXT.width(g, def.name, sz) > L.w - 12) sz -= 0.5;
+      TXT.draw(g, def.name, L.x + 6, y + (BIO_ROW - sz) / 2 - 1, { size: sz, fill: i === bioPick ? 'gold' : def.boss ? 'blood' : 'white', italic: false, shadow: false });
+    });
+    g.restore();
+    // a scroll bar when the list is longer than the well
+    if (list.length * BIO_ROW > lh) { const th = Math.max(16, lh * lh / (list.length * BIO_ROW)), ty = L.y + (lh - th) * (bioScroll / (list.length * BIO_ROW - lh)); g.fillStyle = 'rgba(216,160,48,0.6)'; g.fillRect(L.x + L.w - 3, ty, 2, th); }
+    // the panel: the name, the two sentences, and the fighter standing full size on the right
+    const def = list[bioPick], px = L.x + L.w + 12;
+    if (def) {
+      // 1.20: the name in the big headline type (shrunk only if it would run into the fighter)
+      let ns = 20; while (ns > 12 && TXT.width(g, def.name, ns) > W - gap - 118 - px) ns -= 1;
+      TXT.draw(g, def.name, px, L.y - 3, { size: ns, fill: 'fire' });
+      if (def.term || def.boss) TXT.draw(g, def.term || 'BOSS', px, L.y + 21, { size: 7, fill: 'blood', italic: false, shadow: false });
+      const bx = W - gap - 56, by = H - 30, f = { def, d: def.dk, x: bx, y: by, face: -1, t };
+      g.save(); const sp = g.createRadialGradient(bx, by - 70, 6, bx, by - 60, 100); sp.addColorStop(0, 'rgba(232,220,192,0.38)'); sp.addColorStop(1, 'rgba(40,10,10,0)'); g.fillStyle = sp; g.fillRect(bx - 100, by - 190, 200, 200);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(bx, by + 1, 30, 5, 0, 0, PI * 2); g.fill();
+      // every fighter is shown about the same height, so a small one is enlarged and a giant shrunk to fit
+      const fit = Math.min(1.5, 158 / Math.max(1, (def.dk.thigh + def.dk.shin + def.dk.torso + def.dk.neck + 24) * (def.poseMod ? 1.25 : 1)));
+      g.translate(bx, by); g.scale(fit, fit); g.translate(-bx, -by);
+      R.digi(g, f.x, f.y, gg => R.draw(gg, f, modPose(f, def.chair ? chairPose(f, PS.stance(t)) : PS.stance(t)), {}), { cache: MENU_DC.spot, key: 'bio_' + def.id + '_' + Math.round(fit * 100) });
+      g.restore();
+      // the two sentences fill the space between the list and the fighter; the type shrinks until both fit
+      const lore = def.lore || (G.lore && G.lore[def.id]) || [def.bio || ''], tx = px, tw = Math.max(90, bx - 62 - tx), ty = L.y + 32;
+      // 1.20: a playable fighter gets SINGLE MATCH and ARCADE LADDER buttons under the text, which pick them and start that path
+      const pk = ROSTER.FIGHTERS.findIndex(d2 => d2.id === def.id), btnY = H - 30, th = (pk >= 0 ? btnY - 6 : H - 30) - ty;
+
+      let size = 9, blocks;
+      for (; size >= 5.5; size -= 0.5) { blocks = lore.map(s2 => bioWrap(g, s2, size, tw)); const n = blocks.reduce((a, b) => a + b.length, 0); if (n * size * 1.32 + (blocks.length - 1) * size * 0.9 <= th) break; }
+      let y = ty; blocks.forEach((ls, i) => { ls.forEach(ln => { TXT.draw(g, ln, tx, y, { size, fill: i === 0 ? 'white' : 'gold', italic: false, shadow: false }); y += size * 1.32; }); y += size * 0.9; });
+      if (pk >= 0) { const bw = Math.min(118, (tw - 6) / 2), by2 = Math.min(btnY, Math.round(y + 2)), go = m => () => { mode = m; ladder.keep = 0; sel.i = pk; SFX.music('menu'); confirmPick(); };
+        uiButton('SINGLE MATCH', tx, by2, bw, 24, go('single'), 'gold', bw < 100 ? 11 : 13); uiButton('ARCADE LADDER', tx + bw + 6, by2, bw, 24, go('ladder'), 'fire', bw < 100 ? 11 : 13); }
+    }
+    uiButton('BACK', L.x, H - 25, 52, 21, () => { screen = 'about'; }, 'gold', 11);
+    grit();
+  }
+  // dragging the list scrolls it; a tap without a drag picks the name under the finger
+  function bioPoint(x, y) { const r = cv.getBoundingClientRect(); return [(x - r.left) / r.width * W, (y - r.top) / r.height * H]; }
+  function bioStart(id, x, y) {
+    const [cx, cy] = bioPoint(x, y), L = BIO_LIST;
+    if (cx < L.x || cx > L.x + L.w || cy < L.y || cy > L.y + bioListH()) return false;
+    bioDrag = { id, y0: cy, s0: bioScroll, moved: false }; return true;
+  }
+  function bioMove(id, x, y) { if (!bioDrag || bioDrag.id !== id) return false; const cy = bioPoint(x, y)[1]; if (Math.abs(cy - bioDrag.y0) > 4) bioDrag.moved = true; if (bioDrag.moved) bioScroll = bioDrag.s0 - (cy - bioDrag.y0); return true; }
+  function bioEnd(id) {
+    if (!bioDrag || bioDrag.id !== id) return false;
+    if (!bioDrag.moved) { const i = Math.floor((bioDrag.y0 - BIO_LIST.y + bioScroll) / BIO_ROW), n = bioList().length; if (i >= 0 && i < n && i !== bioPick) { bioPick = i; SFX.blip(); } }
+    bioDrag = null; return true;
   }
   // portraits are kept as small pictures: the highlighted one is repainted every frame, the rest every third
   // frame, staggered so only a third of the grid repaints at once (the heads still blink and sway). Screens with
@@ -1964,7 +2175,7 @@
     g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(PX, 201, 52, 9, 0, 0, PI * 2); g.fill();
     g.fillStyle = '#5a4a3a'; g.beginPath(); g.ellipse(PX, 199, 50, 7, 0, 0, PI * 2); g.fill();
     g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(PX, 200, 28, 4, 0, 0, PI * 2); g.fill();
-    R.digi(g, f.x, f.y, gg => R.draw(gg, f, def.chair ? chairPose(f, PS.stance(t)) : PS.stance(t), {}), { cache: MENU_DC.spot, key: def.id });
+    R.digi(g, f.x, f.y, gg => R.draw(gg, f, modPose(f, def.chair ? chairPose(f, PS.stance(t)) : PS.stance(t)), {}), { cache: MENU_DC.spot, key: def.id });
     TXT.draw(g, def.name, L.cx, L.bottom + 1, { size: 13, align: 'center', fill: 'fire' });
     // the whole bio always shows. It gets the full width between BACK and the action buttons and
     // as many lines as fit above the bottom edge; the type shrinks a step at a time until all of it fits.
@@ -2147,7 +2358,7 @@
       ladderBack(); grit(); return;
     }
     const me = ROSTER.FIGHTERS[ladder.pick], op = ladder.opps[r], mt = (ladder.meta && ladder.meta[r]) || {};
-    const sp = (def, t2) => def.chair ? chairPose({ d: def.dk }, PS.stance(t2)) : PS.stance(t2);
+    const sp = (def, t2) => modPose({ def, d: def.dk }, def.chair ? chairPose({ d: def.dk }, PS.stance(t2)) : PS.stance(t2));
     const f1 = { def: me, d: me.dk, x: cx - 68, y: 196, face: 1, t }, f2 = { def: op, d: op.dk, x: cx + (mt.pair ? 52 : 68), y: 196, face: -1, t: t + 1 };
     if (mt.pair) { const f3 = { def: mt.pair, d: mt.pair.dk, x: cx + 96, y: 192, face: -1, t: t + 2 }; R.digi(g, f3.x, f3.y, gg => R.draw(gg, f3, sp(mt.pair, t + 2)), { tint: [0.7, 0.7, 0.7], cache: MENU_DC.c, key: mt.pair.id }); }
     R.digi(g, f1.x, f1.y, gg => R.draw(gg, f1, sp(me, t)), { cache: MENU_DC.a, key: me.id });
@@ -2226,6 +2437,7 @@
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (screen === 'title') return renderTitle();
     if (screen === 'about') return renderAbout();
+    if (screen === 'bios') return renderBios();
     if (screen === 'select') { game.time += 0; return renderSelect(); }
     if (screen === 'moves') return renderMoves();
     if (screen === 'ladder') return renderLadder();
@@ -2295,7 +2507,7 @@
   TXT.ready.then(() => { last = performance.now(); requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') paused = true; });
 
-  window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, PS, MV,
+  window.MK = { game, ladder, sel, get p1() { return p1; }, get p2() { return p2; }, get screen() { return screen; }, set screen(v) { screen = v; }, startMatch, newLadder, startFatality, startSpecial, startMove, PS, MV,
     set paused(v) { paused = v; }, get cam() { return cam; }, set cam(v) { cam = v; }, act, applyHit, contact, tryHit, projs: () => projs, startDemo, popin, get diff() { return diff; } };
   if (AUTO) setTimeout(() => { const q = new URLSearchParams(location.search); ladder.pick = +(q.get('p') || 0); newLadder(); if (q.get('o')) { const o = ROSTER.ALL[q.get('o')]; ladder.opps[0] = o; } if (q.get('s')) ladder.stages[0] = q.get('s'); startMatch(); }, 600);
 })();

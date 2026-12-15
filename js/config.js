@@ -71,6 +71,7 @@ window.GAME = {
   difficulty: true,      // EASY / NORMAL / HARD on the title screen, saved between visits
   demo: 20,              // a CPU vs CPU demo fight after 20 seconds on the title screen
   spacing: 1.0,          // firm spacing between bodies, and point-blank hits when jammed together
+  autoAim: true,         // engine 1.21: a punch or kick that would pass over or under a shorter or taller foe turns toward their body
   ladderKeep: true,      // BACK on the ladder goes to fighter select and keeps your step
   wordsAtFighter: true,  // move words (STUNNED, COUNTERED) over the fighter's head
   flawlessFull: true,    // a win at full health is flawless, even after losing some and winning it back
