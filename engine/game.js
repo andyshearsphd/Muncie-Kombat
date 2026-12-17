@@ -1085,12 +1085,18 @@
       f.x += f.vx * dt;
     }
     if (k === 'leap') {
-      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true; f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); }
+      // 1.27.0: mod.home makes the leap come down on the foe from any distance, steering in the air to land on them,
+      // with mod.vy for the launch speed (a big one like -1100 goes off the top of the screen); without it, nothing changes
+      if (!f.leapDone && f.mt >= su && !f.leapt) { f.leapt = true; f.leapDone = true; m.airborne = true;
+        if (m.home) { f.vy = m.vy || -700; f.vx = (o.x - f.x) / (2 * -f.vy / GRAV); } else { f.vy = -480; f.vx = clamp((o.x - f.x) / 0.62, -280, 280); } }
       if (f.leapt && f.y < FLOOR + 1) {
+        if (m.home) f.mt = Math.min(f.mt, su + ac - 0.001);   // a long homing flight holds the move open until it lands
+        if (m.home) { const tr = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * GRAV * (FLOOR - f.y)))) / GRAV; f.vx = (o.x - f.x) / Math.max(0.06, tr); if (o.x !== f.x) f.face = Math.sign(o.x - f.x); }
         f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         if (f.def.fireTrail) FX.fire(f.x, f.y - 40, 1, 0.6);
         if (f.y >= FLOOR && f.vy > 0) {
           f.y = FLOOR; m.airborne = false; f.leapt = false; f.vx = 0; SFX.land(); FX.dust(f.x, FLOOR, 12);
+          if (m.home && !f.hitDone) tryHit(f, o, Object.assign({}, m, { box: [-80, 80, 0, 300] }));   // came down right on them
           if (m.quake) { game.shake = 12; SFX.thud(); SFX.big(); FX.dust(f.x - 60, FLOOR, 14); FX.dust(f.x + 60, FLOOR, 14); FX.dust(f.x, FLOOR, 18); if (!f.hitDone && grounded(o) && Math.abs(o.x - f.x) < 140 && !invuln(o) && o.state !== 'block') { f.hitDone = true; applyHit(f, o, { dmg: 10, fx: 'trip', snd: 'thud' }, false, o.x, FLOOR - 10); } }
           f.mt = su + ac; // go to recovery
         }
@@ -1132,7 +1138,10 @@
       const end = (fn) => { f.grabbed = false; o.heldUp = false; o.ro.scale = null; f.mt = su + ac; fn(); if (o.hp <= 0 && !o.finishing && game.phase !== 'fight') o.dead = true; };
       if (m.hold === 'pull') {
         const u = ease(t / 0.32); o.x = lerp(o.hx0, near, u); o.y = FLOOR - Math.sin(u * PI) * 36; o.spin = 0;
-        if (t >= 0.38) end(() => { damage(o, dmg, f); SFX.big(); game.shake = 6; bleed(o, o.x, FLOOR - 30, 26, f.face, 1.2); launch(o, f.face * 160, -300, 0); });
+        // 1.28.0: mod.pullDaze leaves the foe on their feet right in front, dazed, instead of flinging them
+        if (t >= 0.38) end(() => { damage(o, dmg, f); SFX.big(); game.shake = 6; bleed(o, o.x, FLOOR - 30, m.pullDaze ? 8 : 26, f.face, 1.2);
+          if (m.pullDaze) { o.x = near; o.y = FLOOR; o.state = 'hit'; o.st = 0; o.daze = true; o.stunT = m.pullDaze; o.vx = 0; o.snapPose = true; banner(m.word || 'GOT YOU', { size: 12, fill: 'gold', life: 1.1, ...wordAt(o) }); }
+          else launch(o, f.face * 160, -300, 0); });
       } else if (m.hold === 'shake') {
         o.x = f.x + f.face * (halfW(f) * 0.9 + halfW(o) * 0.4); o.y = FLOOR - 26 * f.d.k + Math.sin(t * 42) * 5; o.spin = 0;
         if (Math.floor(t / 0.12) !== f.shN) { f.shN = Math.floor(t / 0.12); SFX.punch(); bleed(o, o.x, o.y - hurtH(o) * 0.8, 4, f.face, 0.6); }
@@ -1733,6 +1742,29 @@
   }
   // 1.19: wingsBehind fighters fly with their wings drawn first, behind both fighters, so no wing covers a punch
   const wingPass = f => f.def.wingsBehind && f.def.wings && !f.hidden && !(f.state === 'win' && f.def.front && winT(f) >= TURN) && !(f.def.vanish && f.state === 'script' && f.ro.gone);
+  // 1.28.0: mod.tether on a cgrab draws what reaches the foe: a rope or a tongue shooting out from a joint, catching the
+  // foe and hauling them in. { from: 'head' | 'handF', style: 'rope' | 'tongue', color, width, reach }
+  function drawTether(g, f) {
+    const m = f.move; if (f.state !== 'attack' || !m || m.kind !== 'cgrab' || !m.tether) return;
+    const T = m.tether, o = f === p1 ? p2 : p1, [su, ac] = m.t, k = f.d.k;
+    let a; try { a = R.jointWorld(f, f.pose, T.from === 'head' ? 'head' : 'handF'); } catch (e) { return; }
+    if (!a || isNaN(a[0])) return;
+    if (T.from === 'head') a = [a[0] + f.face * 8 * k, a[1] + 3 * k];
+    let b;
+    if (f.grabbed && o.state === 'held') { const c = R.jointWorld(o, o.pose, T.style === 'tongue' ? 'chest' : 'belly'); b = c; }
+    else { const reach = (T.reach || m.range || 120) * k, u = f.mt < su ? 0 : f.mt < su + ac ? (f.mt - su) / ac : Math.max(0, 1 - (f.mt - su - ac) / 0.15); if (u <= 0.01) return; b = [a[0] + f.face * reach * u, a[1] + (T.style === 'rope' ? -10 * Math.sin(u * PI) : 0)]; }
+    g.save(); g.lineCap = 'round';
+    if (T.style === 'tongue') {
+      g.strokeStyle = T.color || '#c8506a'; g.lineWidth = (T.width || 5) * k; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2, Math.max(a[1], b[1]) + 6 * k, b[0], b[1]); g.stroke();
+      g.strokeStyle = 'rgba(255,200,210,0.35)'; g.lineWidth = 1.4 * k; g.stroke();
+      g.fillStyle = T.color || '#c8506a'; g.beginPath(); g.ellipse(b[0], b[1], 6 * k, 4.5 * k, 0, 0, PI * 2); g.fill();
+    } else {
+      g.strokeStyle = T.color || '#d8c090'; g.lineWidth = (T.width || 2) * k; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 14 * k, b[0], b[1]); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 0.8 * k; g.setLineDash([3 * k, 3 * k]); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = T.color || '#d8c090'; g.lineWidth = (T.width || 2) * k; g.beginPath(); g.ellipse(b[0], b[1], 13 * k, 6 * k, 0, 0, PI * 2); g.stroke();   // the loop
+    }
+    g.restore();
+  }
   function drawFighter(g, f, wingsOnly) {
     if (!wingsOnly) drawGhosts(g, f);
     if (f.hidden) return;
@@ -1820,6 +1852,7 @@
     const rk = f => (f.ro.top ? 2 : 0) + (f.state === 'attack' ? 1 : 0), order = [p1, p2].sort((a, b) => rk(a) - rk(b));
     for (const f of order) if (wingPass(f)) drawFighter(g, f, true);
     for (const f of order) drawFighter(g, f);
+    for (const f of [p1, p2]) drawTether(g, f);
     FX.drawGibs(g);
     for (const p of projs) drawProj(g, p);
     FX.drawProps(g, 'front');
@@ -2479,12 +2512,14 @@
     if (PERF) perfMeter(now, gap, performance.now() - t0);
     requestAnimationFrame(frame);
   }
-  // 1.14: a speed meter for checking on a real phone. Open the game once with ?perf=1 and it stays on for that
-  // phone (?perf=0 turns it off): frames per second, the slowest frame, main-thread time per frame, the digitizer's
-  // share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  // 1.14: a speed meter for checking on a real phone: frames per second, the slowest frame, main-thread time per
+  // frame, the digitizer's share of it, the last arena build and the announcer's sound memory, refreshed each second.
+  // 1.28.1: only on a link that asks for it (?perf=1), never remembered, so it can't show up in another game on the
+  // same site or on a later visit. The setting older versions saved is cleared.
   const PERF = (() => {
+    try { localStorage.removeItem('kombat_perf'); } catch (e) {}
     const q = new URLSearchParams(location.search).get('perf');
-    try { if (q != null) localStorage.setItem('kombat_perf', q === '0' ? '' : '1'); return !!localStorage.getItem('kombat_perf'); } catch (e) { return q != null && q !== '0'; }
+    return q != null && q !== '0';
   })();
   const PM = { n: 0, t0: 0, worst: 0, work: 0, line: 'MEASURING...' };
   function perfMeter(now, gap, work) {
