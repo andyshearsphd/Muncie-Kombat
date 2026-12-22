@@ -83,7 +83,7 @@ window.GAME = {
       const f = { def, d: def.dk, x, y: FL, face, t: t + ph };
       g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(x, FL + 1, 36, 5, 0, 0, Math.PI * 2); g.fill();
       g.save(); g.translate(x, FL); g.scale(1.18, 1.18); g.translate(-x, -FL);
-      R.digi(g, x, FL, gg => R.draw(gg, f, stance(ph), {}), { phase: ph > 0 ? 1 : 0 });
+      R.digi(g, x, FL, gg => R.draw(gg, f, stance(ph), {}), { phase: ph > 0 ? 1 : 0, cache: def, key: 'title' });   // each one redrawn every other frame, as in a fight
       g.restore();
     }
     vignetteOver(g, W, H);
