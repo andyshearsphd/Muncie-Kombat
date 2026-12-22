@@ -19,11 +19,12 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 
 ## Every change
 
-- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `203.x`) so phones fetch the new files. It is also the version number on the title screen, so tell Andy the new one.
-- Run `node --check` on edited JS files.
+- The `?v=` cache stamp in `index.html` is also the version number on the title screen: every push raises it (the release tool does it), so phones fetch the new files. Tell Andy the new one.
+- Ship with `python3 ../kombat-engine/tools/release.py --game . "what changed" --footer "<attribution lines>"` (engine repo cloned next to this one). It raises the version number, runs the tests, commits and pushes. `python3 ../kombat-engine/tools/check_game.py .` lists anything broken or missing.
 
 ## Testing
 
+- `?lab=1&p=<fighter id>` opens the Playtest Lab on a fighter: a button for every special, finisher and win pose. Give Andy these links when he needs to look at something.
 - Serve the repo (`python3 -m http.server`) and use Playwright Chromium at 844x390 (phone landscape). Watch for page errors.
 - `?auto&p=<index>&o=<opponent id>&s=<arena id>` jumps into a fight. `p` indexes `ROSTER.FIGHTERS`, which is sorted by name.
 - Set before load: `window.MK_P1AI = 1` (computer plays you), `window.MK_NOAI = 1` (opponent stands still), `window.MK_SPEED = n` (fast forward).

@@ -165,6 +165,10 @@ Muncie Kombat runs on the shared [Kombat Engine](https://github.com/andyshearsph
 | `js/config.js` | Titles, the hippo emblem, the announcer and every victory pose |
 | `tools/make_voice.py` | Rebuilds the announcer clips in `voice/` (rerun after adding a fighter) |
 
+### Playtest Lab
+
+Open the game with `?lab=1` at the end of the address (https://andyshearsphd.github.io/Muncie-Kombat/?lab=1) to pick any fighter, foe and arena and tap to play any special, fatality, stage finisher or win pose right away. It shows only on that link.
+
 ### Speed meter
 
 Open the game with `?perf=1` at the end of the address (https://andyshearsphd.github.io/Muncie-Kombat/?perf=1) and a small line under the round timer shows frames per second, the slowest frame, how long each frame takes, the digitizer's share and the announcer's sound memory. It shows only on that link; a normal visit never shows it.
