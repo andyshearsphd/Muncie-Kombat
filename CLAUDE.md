@@ -19,7 +19,7 @@ Andy Shears's Mortal Kombat homage set in Muncie, Indiana: a landscape phone gam
 
 ## Every change
 
-- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `203.x`) so phones fetch the new files.
+- Bump the cache stamp: every `?v=` on the script and css tags in `index.html` (currently `203.x`) so phones fetch the new files. It is also the version number on the title screen, so tell Andy the new one.
 - Run `node --check` on edited JS files.
 
 ## Testing
